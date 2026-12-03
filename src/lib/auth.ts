@@ -4,7 +4,6 @@ import type { AstroCookies } from "astro";
 export interface User {
   id: number;
   email: string;
-  ref_code: string | null;
   created_at: string;
 }
 
@@ -55,7 +54,7 @@ export async function getSessionUser(cookies: AstroCookies): Promise<User | null
   const token = cookies.get(SESSION_COOKIE)?.value;
   if (!token) return null;
   return env.DB.prepare(
-    `SELECT u.id, u.email, u.ref_code, u.created_at FROM sessions s
+    `SELECT u.id, u.email, u.created_at FROM sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ? AND s.expires_at > ?`,
   )

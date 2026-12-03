@@ -4,7 +4,7 @@ import { TIERS } from "../lib/plans";
 
 interface Props { title?: string }
 const { title } = Astro.props;
-const { user, tier, ref } = Astro.locals;
+const { user, tier } = Astro.locals;
 const msg = Astro.url.searchParams.get("msg");
 const siteName = env.SITE_NAME || "MemberHub";
 ---
@@ -58,9 +58,8 @@ const siteName = env.SITE_NAME || "MemberHub";
     {msg && <div class="msg">{msg}</div>}
     <main><slot /></main>
     <footer class="muted">
-      Test site: no real payments are taken.
-      Referral cookie: <code id="ref-code">{ref ?? "none"}</code>
-      {user && <> · Logged in as {user.email} (user #{user.id}, referred by: {user.ref_code ?? "nobody"})</>}
+      Test site: payments run in Stripe test mode.
+      {user && <> · Logged in as {user.email} (user #{user.id})</>}
     </footer>
   </body>
 </html>

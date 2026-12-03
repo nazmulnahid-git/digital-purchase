@@ -2,7 +2,6 @@ CREATE TABLE users (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
   email         TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
-  ref_code      TEXT,               -- affiliate code that referred this user
   created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 
@@ -53,22 +52,9 @@ CREATE TABLE orders (
   credit_cents   INTEGER NOT NULL DEFAULT 0, -- proration / plan-change credit
   amount_cents   INTEGER NOT NULL,           -- net; negative = credited/refunded to customer
   currency       TEXT NOT NULL,
-  ref_code       TEXT,
   refunded_cents INTEGER NOT NULL DEFAULT 0,
   related_order_id INTEGER,                  -- for refunds: the order refunded
   created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   UNIQUE (gateway, external_id)
 );
 CREATE INDEX idx_orders_user ON orders(user_id);
-
--- Every affiliate-relevant event, plus the result of delivering it to the webhook.
-CREATE TABLE events (
-  id              TEXT PRIMARY KEY,
-  type            TEXT NOT NULL,
-  ref_code        TEXT,
-  payload         TEXT NOT NULL,
-  delivery_status TEXT NOT NULL,   -- skipped | pending | ok | failed
-  delivery_info   TEXT,
-  created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-);
-CREATE INDEX idx_events_created ON events(created_at);

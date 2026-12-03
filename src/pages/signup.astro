@@ -2,7 +2,6 @@
 import { env } from "cloudflare:workers";
 import Layout from "../layouts/Layout.astro";
 import { createSession, hashPassword, safeNext } from "../lib/auth";
-import { emitEvent } from "../lib/affiliate";
 
 const next = safeNext(Astro.url.searchParams.get("next"));
 let error = "";
@@ -14,16 +13,11 @@ if (Astro.request.method === "POST") {
   if (!/^\S+@\S+\.\S+$/.test(email)) error = "Enter a valid email.";
   else if (password.length < 6) error = "Password must be at least 6 characters.";
   else {
-    const ref = Astro.locals.ref;
     const user = await env.DB.prepare(
-      "INSERT INTO users (email, password_hash, ref_code) VALUES (?, ?, ?) ON CONFLICT(email) DO NOTHING RETURNING id, created_at",
-    ).bind(email, await hashPassword(password), ref).first<{ id: number; created_at: string }>();
+      "INSERT INTO users (email, password_hash) VALUES (?, ?) ON CONFLICT(email) DO NOTHING RETURNING id",
+    ).bind(email, await hashPassword(password)).first<{ id: number }>();
     if (!user) error = "That email is already registered. Log in instead.";
     else {
-      await emitEvent("user.signup", ref, {
-        customer: { id: user.id, email },
-        created_at: user.created_at,
-      }, Astro.locals.cfContext);
       await createSession(Astro.cookies, user.id, Astro.url.protocol === "https:");
       return Astro.redirect(next);
     }

@@ -6,6 +6,5 @@ declare namespace App {
     sub: import("./lib/ledger").Subscription | null;
     /** Highest tier the user can access right now. */
     tier: import("./lib/plans").Tier | null;
-    ref: string | null;
   }
 }

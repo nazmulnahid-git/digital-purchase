@@ -1,5 +1,4 @@
 ---
-import { env } from "cloudflare:workers";
 import Layout from "../layouts/Layout.astro";
 import { createGateway, isGatewayId } from "../lib/gateways";
 import { findOrder, type Order } from "../lib/ledger";
@@ -22,25 +21,6 @@ const nextUrl = new URL(Astro.url);
 nextUrl.searchParams.set("attempt", String(attempt + 1));
 const keepWaiting = !order && attempt < MAX_TRIES;
 
-const conversion = order && {
-  order_id: order.id,
-  gateway: order.gateway,
-  gateway_order_id: order.external_id,
-  type: order.type,
-  tier: order.tier,
-  billing: order.billing,
-  amount: order.amount_cents / 100,
-  currency: order.currency,
-  ref: order.ref_code,
-  email: user.email,
-  user_id: user.id,
-};
-
-// Optional tracking pixel, e.g. https://aff.example.com/px?ref={ref}&amount={amount}&order={order_id}
-const pixel = conversion && env.CONVERSION_PIXEL_URL
-  ? env.CONVERSION_PIXEL_URL.replace(/\{(\w+)\}/g, (_, k: string) =>
-      encodeURIComponent(String(conversion[k as keyof typeof conversion] ?? "")))
-  : null;
 ---
 <Layout title="Thank you">
   {keepWaiting && <meta http-equiv="refresh" content={`2;url=${nextUrl.pathname}${nextUrl.search}`} />}
@@ -66,17 +46,9 @@ const pixel = conversion && env.CONVERSION_PIXEL_URL
           {order.amount_cents < 0 ? "Credited" : "Paid"}: <strong>{money(Math.abs(order.amount_cents))}</strong>
           {order.credit_cents > 0 && <span class="muted"> ({money(order.gross_cents)} − {money(order.credit_cents)} credit)</span>}
         </p>
-        <p class="muted">Referral credited: {order.ref_code ?? "none"}</p>
         <a class="btn" href="/members">Go to members area</a>
       </div>
 
-      {pixel && <img src={pixel} width="1" height="1" alt="" style="position:absolute;left:-9999px" />}
-      <!-- For JS-based trackers: read window.conversion, or listen for the "conversion" event. -->
-      <script is:inline define:vars={{ conversion }}>
-        window.conversion = conversion;
-        (window.dataLayer = window.dataLayer || []).push({ event: "purchase", ...conversion });
-        window.dispatchEvent(new CustomEvent("conversion", { detail: conversion }));
-      </script>
     </>
   )}
 </Layout>

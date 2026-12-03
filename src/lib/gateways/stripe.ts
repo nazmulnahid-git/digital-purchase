@@ -13,15 +13,14 @@
 import Stripe from "stripe";
 import { env } from "cloudflare:workers";
 import type { User } from "../auth";
-import { emitEvent } from "../affiliate";
 import {
   INSTALLMENT_COUNT, PRICES, TIERS, isBilling, isTier, lookupKey, money, parseLookupKey, planName,
   type Billing, type Tier,
 } from "../plans";
 import {
   findOrder, findUserByCustomer, getCustomer, getSubscription, getUserById, recordOrder, recordRefund,
-  resolveRef, saveCustomer, setSubscriptionStatus, unusedValue, upsertSubscription,
-  type Order, type OrderInput, type PlanChange, type SubStatus, type Subscription, type WaitUntil,
+  saveCustomer, setSubscriptionStatus, unusedValue, upsertSubscription,
+  type Order, type OrderInput, type PlanChange, type SubStatus, type Subscription,
 } from "../ledger";
 import { GatewayError, type PaymentGateway, type Quote } from "./types";
 
@@ -109,7 +108,7 @@ async function ensurePrice(tier: Tier, billing: Billing): Promise<string> {
 
 /* ------------------------------------------------------------------ customers */
 
-async function ensureCustomer(user: User, ref: string | null): Promise<{ id: string; clock: string | null }> {
+async function ensureCustomer(user: User): Promise<{ id: string; clock: string | null }> {
   const existing = await getCustomer(user.id, GW);
   if (existing) return { id: existing.external_id, clock: existing.test_clock_id };
 
@@ -123,7 +122,7 @@ async function ensureCustomer(user: User, ref: string | null): Promise<{ id: str
   }
   const customer = await stripe().customers.create({
     email: user.email,
-    metadata: meta({ user_id: user.id, ref: user.ref_code ?? ref }),
+    metadata: meta({ user_id: user.id }),
     ...(clock ? { test_clock: clock } : {}),
   });
   await saveCustomer(user.id, GW, customer.id, clock);
@@ -236,9 +235,8 @@ export class StripeGateway implements PaymentGateway {
     }
   }
 
-  async start(user: User, change: PlanChange, opts: { origin: string; ref: string | null }) {
+  async start(user: User, change: PlanChange, opts: { origin: string }) {
     if (!change.allowed) throw new GatewayError(change.reason ?? "This change isn't allowed.");
-    const ref = user.ref_code ?? opts.ref;
 
     if (change.mode === "resume") {
       await this.setCancelAtPeriodEnd(user, change.current!, false);
@@ -272,12 +270,11 @@ export class StripeGateway implements PaymentGateway {
     }
 
     // checkout / replace -> hosted Checkout
-    const customer = await ensureCustomer(user, ref);
+    const customer = await ensureCustomer(user);
     const price = await ensurePrice(change.tier, change.billing);
     const replacing = change.mode === "replace" ? change.current : null;
     const md = meta({
       user_id: user.id,
-      ref,
       tier: change.tier,
       billing: change.billing,
       change_kind: change.kind,
@@ -307,7 +304,7 @@ export class StripeGateway implements PaymentGateway {
       mode: lifetime ? "payment" : "subscription",
       customer: customer.id,
       line_items: [{ price, quantity: 1 }],
-      client_reference_id: ref ?? undefined, // affiliate tools (Rewardful, Tolt, ...) read this
+      client_reference_id: String(user.id),
       metadata: md,
       ...(lifetime ? { payment_intent_data: { metadata: md } } : { subscription_data: { metadata: md } }),
       ...(discounts ? { discounts } : {}),
@@ -384,7 +381,7 @@ export class StripeGateway implements PaymentGateway {
 
   /* -------------------------------------------------------------- webhooks */
 
-  async handleWebhook(request: Request, ctx: WaitUntil): Promise<Response> {
+  async handleWebhook(request: Request): Promise<Response> {
     const sig = request.headers.get("stripe-signature");
     const body = await request.text();
     let event: Stripe.Event;
@@ -403,25 +400,19 @@ export class StripeGateway implements PaymentGateway {
       switch (event.type) {
         case "checkout.session.completed":
         case "checkout.session.async_payment_succeeded":
-          await onCheckoutCompleted(obj.id, ctx);
+          await onCheckoutCompleted(obj.id);
           break;
         case "invoice.paid":
-          await onInvoicePaid(obj.id, ctx);
-          break;
-        case "invoice.payment_failed":
-          await onInvoiceFailed(obj.id, ctx);
+          await onInvoicePaid(obj.id);
           break;
         case "customer.subscription.updated":
-          await onSubscriptionUpdated(obj.id, event.data.previous_attributes as Partial<Stripe.Subscription> | undefined, ctx);
+          await onSubscriptionUpdated(obj.id);
           break;
         case "customer.subscription.deleted":
-          await onSubscriptionDeleted(obj.id, ctx);
+          await onSubscriptionDeleted(obj.id);
           break;
         case "charge.refunded":
-          await onChargeRefunded(obj.id, ctx);
-          break;
-        case "charge.dispute.created":
-          await onDisputeCreated(obj.id, ctx);
+          await onChargeRefunded(obj.id);
           break;
         default:
           break; // not subscribed / not needed
@@ -460,7 +451,7 @@ async function cancelQuietly(subId: string, comment: string) {
   }
 }
 
-async function onCheckoutCompleted(sessionId: string, ctx: WaitUntil) {
+async function onCheckoutCompleted(sessionId: string) {
   const session = await stripe().checkout.sessions.retrieve(sessionId);
   if (session.payment_status !== "paid" && session.payment_status !== "no_payment_required") return;
   const md = session.metadata ?? {};
@@ -493,8 +484,7 @@ async function onCheckoutCompleted(sessionId: string, ctx: WaitUntil) {
         credit_cents: session.total_details?.amount_discount ?? 0,
         amount_cents: session.amount_total ?? 0,
         currency: session.currency ?? CURRENCY,
-        ref_code: await resolveRef(user, md.ref ?? null),
-      }, ctx);
+      });
     }
   }
 
@@ -517,7 +507,7 @@ function orderTypeFor(
   return plan.billing === "installment" ? "installment" : "renewal";
 }
 
-async function onInvoicePaid(invoiceId: string, ctx: WaitUntil) {
+async function onInvoicePaid(invoiceId: string) {
   const invoice = await stripe().invoices.retrieve(invoiceId);
   const subId = idOf(invoice.parent?.subscription_details?.subscription);
   if (!subId) return; // not a subscription invoice
@@ -566,29 +556,13 @@ async function onInvoicePaid(invoiceId: string, ctx: WaitUntil) {
     credit_cents: (invoice.total_discount_amounts ?? []).reduce((s, d) => s + d.amount, 0),
     amount_cents: invoice.total < 0 ? invoice.total : invoice.amount_paid,
     currency: invoice.currency,
-    ref_code: await resolveRef(user, md.ref ?? null),
-  }, ctx);
+  });
 
   // Last installment paid: stop billing, access is now lifetime.
   if (complete && adopt) await cancelQuietly(sub.id, INSTALLMENTS_DONE);
 }
 
-async function onInvoiceFailed(invoiceId: string, ctx: WaitUntil) {
-  const invoice = await stripe().invoices.retrieve(invoiceId);
-  const user = await userFor(invoice.customer, invoice.parent?.subscription_details?.metadata);
-  await emitEvent("payment.failed", user?.ref_code ?? null, {
-    gateway: GW,
-    gateway_invoice_id: invoice.id,
-    customer: user ? { id: user.id, email: user.email } : null,
-    currency: invoice.currency,
-    amount_cents: invoice.amount_due,
-    amount: invoice.amount_due / 100,
-    attempt_count: invoice.attempt_count,
-    subscription_id: idOf(invoice.parent?.subscription_details?.subscription),
-  }, ctx);
-}
-
-async function onSubscriptionUpdated(subId: string, prev: Partial<Stripe.Subscription> | undefined, ctx: WaitUntil) {
+async function onSubscriptionUpdated(subId: string) {
   const sub = await stripe().subscriptions.retrieve(subId);
   const user = await userFor(sub.customer, sub.metadata);
   if (!user) return;
@@ -607,18 +581,9 @@ async function onSubscriptionUpdated(subId: string, prev: Partial<Stripe.Subscri
     period_end: iso(item?.current_period_end) ?? row.period_end,
   });
 
-  if (prev && prev.cancel_at_period_end === false && sub.cancel_at_period_end) {
-    await emitEvent("subscription.canceled", user.ref_code, {
-      gateway: GW,
-      gateway_subscription_id: sub.id,
-      customer: { id: user.id, email: user.email },
-      plan: { tier: plan.tier, billing: plan.billing, name: planName(plan.tier, plan.billing) },
-      access_until: iso(item?.current_period_end),
-    }, ctx);
-  }
 }
 
-async function onSubscriptionDeleted(subId: string, ctx: WaitUntil) {
+async function onSubscriptionDeleted(subId: string) {
   const sub = await stripe().subscriptions.retrieve(subId);
   const user = await userFor(sub.customer, sub.metadata);
   if (!user) return;
@@ -631,13 +596,6 @@ async function onSubscriptionDeleted(subId: string, ctx: WaitUntil) {
   if (row.status === "refunded") return; // access already revoked by the refund
 
   await setSubscriptionStatus(user.id, "ended");
-  await emitEvent("subscription.ended", user.ref_code, {
-    gateway: GW,
-    gateway_subscription_id: sub.id,
-    customer: { id: user.id, email: user.email },
-    plan: { tier: row.tier, billing: row.billing, name: planName(row.tier, row.billing) },
-    reason: sub.cancellation_details?.reason ?? null,
-  }, ctx);
 }
 
 /** Order paid by a PaymentIntent: lifetime orders store the PI; subscription orders store the invoice. */
@@ -659,32 +617,15 @@ async function paymentIntentForOrder(order: Order): Promise<string | null> {
   return null;
 }
 
-async function onChargeRefunded(chargeId: string, ctx: WaitUntil) {
+async function onChargeRefunded(chargeId: string) {
   const charge = await stripe().charges.retrieve(chargeId);
   const pi = idOf(charge.payment_intent);
   const order = pi ? await orderForPaymentIntent(pi) : null;
   if (!order) return console.warn(`refund on ${chargeId}: no matching order`);
 
-  const { revoke } = await recordRefund(order, `re_for_${charge.id}_${charge.amount_refunded}`, charge.amount_refunded, ctx);
+  const { revoke } = await recordRefund(order, `re_for_${charge.id}_${charge.amount_refunded}`, charge.amount_refunded);
   if (revoke) {
     const row = await getSubscription(order.user_id);
     if (row?.external_id) await cancelQuietly(row.external_id, REFUNDED);
   }
-}
-
-async function onDisputeCreated(disputeId: string, ctx: WaitUntil) {
-  const dispute = await stripe().disputes.retrieve(disputeId);
-  const pi = idOf(dispute.payment_intent);
-  const order = pi ? await orderForPaymentIntent(pi) : null;
-  const user = order ? await getUserById(order.user_id) : null;
-  await emitEvent("order.disputed", order?.ref_code ?? null, {
-    gateway: GW,
-    gateway_dispute_id: dispute.id,
-    order_id: order?.id ?? null,
-    customer: user ? { id: user.id, email: user.email } : null,
-    currency: dispute.currency,
-    amount_cents: dispute.amount,
-    amount: dispute.amount / 100,
-    reason: dispute.reason,
-  }, ctx);
 }

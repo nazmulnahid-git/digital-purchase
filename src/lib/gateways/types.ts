@@ -1,5 +1,5 @@
 import type { User } from "../auth";
-import type { Order, PlanChange, Subscription, WaitUntil } from "../ledger";
+import type { Order, PlanChange, Subscription } from "../ledger";
 
 /** Add new ids here as gateways are implemented (paddle, paypal, razorpay, paystack, xendit, ...). */
 export type GatewayId = "stripe";
@@ -34,7 +34,7 @@ export interface PaymentGateway {
    * Returns the URL to send the browser to: a hosted checkout page, or our /thank-you page.
    * State changes are applied from webhooks, not here (except optimistic UI hints).
    */
-  start(user: User, change: PlanChange, opts: { origin: string; ref: string | null }): Promise<{ redirect: string }>;
+  start(user: User, change: PlanChange, opts: { origin: string }): Promise<{ redirect: string }>;
 
   /** Cancel at period end (true) or undo that (false). Recurring plans only. */
   setCancelAtPeriodEnd(user: User, sub: Subscription, cancel: boolean): Promise<void>;
@@ -43,7 +43,7 @@ export interface PaymentGateway {
   refund(order: Order): Promise<void>;
 
   /** Verify + process a gateway webhook (POST /api/webhooks/<id>). */
-  handleWebhook(request: Request, ctx: WaitUntil): Promise<Response>;
+  handleWebhook(request: Request): Promise<Response>;
 
   /**
    * The thank-you page URL carries gateway-specific params (e.g. ?session_id=).

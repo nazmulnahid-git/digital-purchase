@@ -8,7 +8,7 @@ const tier = Astro.url.searchParams.get("tier");
 const billing = Astro.url.searchParams.get("billing");
 if (!isTier(tier) || !isBilling(billing)) return Astro.redirect("/#pricing");
 
-const { user, sub, ref } = Astro.locals;
+const { user, sub } = Astro.locals;
 if (!user) {
   const back = `/checkout?tier=${tier}&billing=${billing}`;
   return Astro.redirect(`/signup?next=${encodeURIComponent(back)}`);
@@ -21,7 +21,7 @@ const gw = change.current ? gatewayFor(change.current) : defaultGateway();
 let error = "";
 if (Astro.request.method === "POST" && change.allowed && gw.isConfigured()) {
   try {
-    const { redirect } = await gw.start(user, change, { origin: Astro.url.origin, ref });
+    const { redirect } = await gw.start(user, change, { origin: Astro.url.origin });
     return Astro.redirect(redirect);
   } catch (e) {
     if (!(e instanceof GatewayError)) throw e;
@@ -77,7 +77,6 @@ const title = { new: "Checkout", upgrade: "Upgrade", downgrade: "Downgrade", res
         {quote.note && <p class="muted">{quote.note}</p>}
         <p class="muted">
           Paid via {gw.label}{gw.isTestMode() && <> (test mode: use card 4242 4242 4242 4242)</>}.
-          {(user.ref_code ?? ref) && <> Referral <code>{user.ref_code ?? ref}</code> will be credited.</>}
         </p>
         <button>{change.mode === "in_place" ? "Confirm change" : quote.total_cents > 0 ? `Continue to payment` : "Confirm"}</button>
         <a href="/#pricing" style="margin-left:8px">Cancel</a>

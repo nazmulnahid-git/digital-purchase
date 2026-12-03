@@ -82,7 +82,7 @@ const canPortal = !!gw?.portalUrl;
   <h2>Order history</h2>
   {orders.length === 0 ? <p class="muted">No orders yet.</p> : (
     <table>
-      <tr><th>#</th><th>Date</th><th>Type</th><th>Plan</th><th>Amount</th><th>Referral</th><th>Gateway</th></tr>
+      <tr><th>#</th><th>Date</th><th>Type</th><th>Plan</th><th>Amount</th><th>Gateway</th></tr>
       {orders.map((o) => (
         <tr>
           <td>{o.id}</td>
@@ -97,7 +97,6 @@ const canPortal = !!gw?.portalUrl;
             {money(o.amount_cents)}
             {o.credit_cents > 0 && <span class="muted"><br />({money(o.gross_cents)} − {money(o.credit_cents)} credit)</span>}
           </td>
-          <td>{o.ref_code ?? "—"}</td>
           <td class="muted">{o.gateway}<br /><code>{o.external_id}</code></td>
         </tr>
       ))}
