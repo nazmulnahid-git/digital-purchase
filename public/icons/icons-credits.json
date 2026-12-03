@@ -1,0 +1,74 @@
+[
+  {
+    "file": "amex.svg",
+    "icon": "logos:amex",
+    "name": "American Express",
+    "kind": "colour",
+    "source": "gilbarbara/logos@d6960edc1b7309d392c76e40d3a320df7f9ff85c",
+    "author": "Gil Barbara",
+    "licence": "CC0-1.0",
+    "url": "https://github.com/gilbarbara/logos",
+    "trademark": true,
+    "markUrl": "https://www.americanexpress.com/"
+  },
+  {
+    "file": "apple-pay.svg",
+    "icon": "logos:apple-pay",
+    "name": "Apple Pay",
+    "kind": "colour",
+    "source": "gilbarbara/logos@d6960edc1b7309d392c76e40d3a320df7f9ff85c",
+    "author": "Gil Barbara",
+    "licence": "CC0-1.0",
+    "url": "https://github.com/gilbarbara/logos",
+    "trademark": true,
+    "markUrl": "https://www.apple.com/apple-pay/"
+  },
+  {
+    "file": "google-pay.svg",
+    "icon": "logos:google-pay",
+    "name": "Google Pay",
+    "kind": "colour",
+    "source": "gilbarbara/logos@d6960edc1b7309d392c76e40d3a320df7f9ff85c",
+    "author": "Gil Barbara",
+    "licence": "CC0-1.0",
+    "url": "https://github.com/gilbarbara/logos",
+    "trademark": true,
+    "markUrl": "https://pay.google.com/about/"
+  },
+  {
+    "file": "mastercard.svg",
+    "icon": "logos:mastercard",
+    "name": "Mastercard",
+    "kind": "colour",
+    "source": "gilbarbara/logos@d6960edc1b7309d392c76e40d3a320df7f9ff85c",
+    "author": "Gil Barbara",
+    "licence": "CC0-1.0",
+    "url": "https://github.com/gilbarbara/logos",
+    "trademark": true,
+    "markUrl": "https://www.mastercard.com/"
+  },
+  {
+    "file": "stripe.svg",
+    "icon": "logos:stripe",
+    "name": "Stripe",
+    "kind": "colour",
+    "source": "gilbarbara/logos@d6960edc1b7309d392c76e40d3a320df7f9ff85c",
+    "author": "Gil Barbara",
+    "licence": "CC0-1.0",
+    "url": "https://github.com/gilbarbara/logos",
+    "trademark": true,
+    "markUrl": "https://stripe.com/"
+  },
+  {
+    "file": "visa.svg",
+    "icon": "logos:visa",
+    "name": "Visa",
+    "kind": "colour",
+    "source": "gilbarbara/logos@d6960edc1b7309d392c76e40d3a320df7f9ff85c",
+    "author": "Gil Barbara",
+    "licence": "CC0-1.0",
+    "url": "https://github.com/gilbarbara/logos",
+    "trademark": true,
+    "markUrl": "https://www.visa.com"
+  }
+]

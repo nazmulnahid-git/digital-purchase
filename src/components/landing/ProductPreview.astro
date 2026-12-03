@@ -1,25 +1,24 @@
 ---
 /**
- * Live-HTML miniature of the members library (not a screenshot): sidebar, plan line,
+ * Live-HTML miniature of the members library (not a screenshot): sidebar, a "continue" row
  * and course cards that are open or locked by plan. Mirrors the real /members screen.
  */
 import Icon from "../ui/Icon.astro";
 
-type Course = { title: string; tier: "Starter" | "Pro" | "Elite"; meta: string; progress?: number; locked?: boolean; icon: "book" | "download" | "video" | "users" | "sparkle" | "calendar" };
+type Course = { title: string; tier: "Starter" | "Pro" | "Elite"; meta: string; img: string; progress?: number; locked?: boolean };
 const courses: Course[] = [
-  { title: "Foundations course", tier: "Starter", meta: "12 lessons", progress: 75, icon: "book" },
-  { title: "Template pack", tier: "Starter", meta: "24 files", icon: "download" },
-  { title: "Advanced workshops", tier: "Pro", meta: "9 lessons", progress: 30, icon: "video" },
-  { title: "Q&A recordings", tier: "Pro", meta: "8 sessions", icon: "calendar" },
-  { title: "Masterclasses", tier: "Elite", meta: "6 lessons", locked: true, icon: "sparkle" },
-  { title: "1:1 expert call", tier: "Elite", meta: "45 minutes", locked: true, icon: "users" },
+  { title: "Template pack", tier: "Starter", meta: "24 files", img: "community", progress: 100 },
+  { title: "Advanced workshops", tier: "Pro", meta: "9 lessons", img: "live", progress: 30 },
+  { title: "Q&A recordings", tier: "Pro", meta: "8 sessions", img: "review", progress: 0 },
+  { title: "Masterclasses", tier: "Elite", meta: "6 lessons", img: "workspace", locked: true },
 ];
 const tone = { Starter: "t1", Pro: "t2", Elite: "t3" } as const;
 ---
-<div class="pv" aria-label="Preview of the MemberHub members library" role="img">
+<div class="pv" role="img" aria-label="The MemberHub library: a Pro member's courses, with Elite courses locked">
   <div class="pv-chrome" aria-hidden="true">
-    <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+    <span class="dots"><i></i><i></i><i></i></span>
     <span class="pv-url"><Icon name="lock" size={11} /> MemberHub · Library</span>
+    <span class="dots ghost"><i></i><i></i><i></i></span>
   </div>
   <div class="pv-body" aria-hidden="true">
     <aside class="pv-side">
@@ -27,43 +26,57 @@ const tone = { Starter: "t1", Pro: "t2", Elite: "t3" } as const;
         <svg width="20" height="20" viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="8" fill="#0A7B5E" /><path d="M9 22v-8.5a3.5 3.5 0 0 1 7 0v3m0-3a3.5 3.5 0 0 1 7 0V22" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><circle cx="16" cy="21.6" r="1.7" fill="#fff" /></svg>
         MemberHub
       </div>
-      <span class="pv-link is-cur"><Icon name="library" size={14} />Library<span class="badge badge-brand">Pro</span></span>
+      <span class="pv-link is-cur"><Icon name="library" size={14} />Library<span class="pv-pill">Pro</span></span>
       <span class="pv-link"><Icon name="card" size={14} />Billing and plan</span>
-      <span class="pv-label">More</span>
-      <span class="pv-link"><Icon name="receipt" size={14} />Plans and pricing</span>
-      <span class="pv-link"><Icon name="home" size={14} />Website</span>
+      <span class="pv-label">Collections</span>
+      <span class="pv-link"><i class="sw t1"></i>Starter</span>
+      <span class="pv-link"><i class="sw t2"></i>Pro</span>
+      <span class="pv-link muted"><i class="sw t3"></i>Elite<Icon name="lock" size={12} class="pv-end" /></span>
       <div class="pv-user">
-        <span class="avatar">A</span>
-        <span><b>alex@example.com</b><small>Pro member</small></span>
+        <span class="pv-av">AK</span>
+        <span><b>Alex Kim</b><small>Pro · Yearly</small></span>
       </div>
     </aside>
+
     <div class="pv-main">
       <div class="pv-head">
         <div>
           <div class="pv-h1">Library</div>
-          <div class="pv-sub">Pro · Yearly · renews on 14 March</div>
+          <div class="pv-sub">Pro plan · renews 14 March</div>
         </div>
-        <span class="btn btn-sm">Upgrade to Elite</span>
+        <div class="pv-tools">
+          <span class="pv-search"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Search lessons</span>
+          <span class="pv-btn">Upgrade to Elite</span>
+        </div>
       </div>
+
+      <div class="pv-tabs"><span class="on">All</span><span>In progress</span><span>Completed</span></div>
+
+      <div class="pv-continue">
+        <img src="/images/thumbs/workspace.jpg" alt="" width="560" height="320" />
+        <div class="pv-cbody">
+          <span class="pv-kicker">Continue · Starter</span>
+          <div class="pv-ctitle">Foundations course</div>
+          <div class="pv-cmeta">Lesson 9 of 12 · 14 min left</div>
+          <div class="pv-bar"><i style="width:72%"></i></div>
+        </div>
+        <span class="pv-play"><Icon name="play" size={12} /> Resume</span>
+      </div>
+
       <div class="pv-grid">
         {courses.map((c) => (
           <div class:list={["pv-card", c.locked && "is-locked"]}>
-            <div class:list={["pv-thumb", tone[c.tier]]}>
-              <Icon name={c.icon} size={18} />
-              {c.locked && <span class="pv-lock"><Icon name="lock" size={12} /></span>}
+            <div class="pv-thumb">
+              <img src={`/images/thumbs/${c.img}.jpg`} alt="" width="560" height="320" />
+              {c.locked && <span class="pv-lock"><Icon name="lock" size={11} /> Elite</span>}
             </div>
             <div class="pv-card-body">
               <div class="pv-title">{c.title}</div>
-              <div class="pv-meta">
-                <span class:list={["pv-tier", tone[c.tier]]}>{c.tier}</span>
-                <span>{c.meta}</span>
-              </div>
-              {c.locked ? (
-                <div class="pv-locked-line"><Icon name="lock" size={11} /> Included with Elite</div>
-              ) : c.progress ? (
-                <div class="pv-bar"><span style={`width:${c.progress}%`}></span></div>
-              ) : (
-                <div class="pv-open">Open <Icon name="arrowRight" size={11} /></div>
+              <div class="pv-meta"><i class:list={["sw", tone[c.tier]]}></i>{c.tier} · {c.meta}</div>
+              {!c.locked && (
+                c.progress === 100
+                  ? <div class="pv-done"><Icon name="check" size={11} /> Completed</div>
+                  : <div class="pv-bar thin"><i style={`width:${c.progress}%`}></i></div>
               )}
             </div>
           </div>
@@ -74,76 +87,75 @@ const tone = { Starter: "t1", Pro: "t2", Elite: "t3" } as const;
 </div>
 
 <style>
-  .pv {
-    border: 1px solid var(--border);
-    border-radius: var(--r-xl);
-    background: var(--surface);
-    box-shadow: var(--shadow-lg);
-    overflow: hidden;
-    font-size: 13px;
-  }
-  .pv-chrome {
-    height: 40px; display: flex; align-items: center; gap: 7px; padding: 0 16px;
-    border-bottom: 1px solid var(--border); background: var(--bg-subtle);
-  }
-  .dot { width: 10px; height: 10px; border-radius: 50%; background: #dcdcd7; }
-  .pv-url {
-    margin: 0 auto; transform: translateX(-24px);
-    display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 12px;
-    border-radius: 6px; background: var(--surface); border: 1px solid var(--border);
-    font-size: 12px; color: var(--muted);
-  }
-  .pv-body { display: grid; grid-template-columns: 208px 1fr; min-height: 440px; }
-  .pv-side { display: flex; flex-direction: column; gap: 2px; padding: 14px 10px; border-right: 1px solid var(--border); background: var(--bg-subtle); }
-  .pv-brand { display: flex; align-items: center; gap: 8px; font-weight: 650; letter-spacing: -0.02em; padding: 4px 8px 14px; font-size: 14px; }
-  .pv-link { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; color: var(--ink-2); font-weight: 500; border: 1px solid transparent; }
-  .pv-link :global(svg) { color: var(--muted); }
-  .pv-link.is-cur { background: var(--surface); border-color: var(--border); box-shadow: var(--shadow-xs); }
-  .pv-link.is-cur :global(svg) { color: var(--brand); }
-  .pv-link .badge { margin-left: auto; height: 18px; font-size: 10.5px; padding: 0 6px; }
-  .pv-label { font-size: 11px; color: var(--faint); padding: 12px 8px 4px; }
-  .pv-user { margin-top: auto; display: flex; gap: 8px; align-items: center; padding: 10px 6px 2px; border-top: 1px solid var(--border); }
-  .pv-user .avatar { width: 26px; height: 26px; font-size: 11px; }
-  .pv-user b { display: block; font-weight: 500; font-size: 12px; }
-  .pv-user small { display: block; color: var(--muted); font-size: 11px; }
+  .pv { background: #fff; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; box-shadow: 0 1px 1px rgba(12,13,15,.03), 0 12px 24px -8px rgba(12,13,15,.08), 0 40px 80px -24px rgba(12,13,15,.16); text-align: left; font-size: 12.5px; color: var(--ink-2); }
+  .pv-chrome { display: flex; align-items: center; justify-content: space-between; height: 38px; padding: 0 14px; border-bottom: 1px solid var(--border); background: #fbfbfa; }
+  .dots { display: flex; gap: 6px; }
+  .dots i { width: 9px; height: 9px; border-radius: 50%; background: #dcdcd7; }
+  .dots.ghost { visibility: hidden; }
+  .pv-url { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 12px; border-radius: 6px; background: var(--bg-muted); color: var(--muted); font-size: 11.5px; }
 
-  .pv-main { padding: 22px 24px 24px; background: var(--bg-subtle); min-width: 0; }
-  .pv-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 18px; }
-  .pv-h1 { font-size: 19px; font-weight: 600; letter-spacing: -0.025em; }
-  .pv-sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
-  .pv-head .btn { pointer-events: none; }
-  .pv-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  .pv-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; box-shadow: var(--shadow-xs); }
-  .pv-thumb { position: relative; height: 64px; display: grid; place-items: center; border-bottom: 1px solid var(--border); }
-  .pv-thumb.t1 { background: var(--brand-50); color: var(--brand-ink); }
-  .pv-thumb.t2 { background: #e8eef9; color: #2a4c9b; }
-  .pv-thumb.t3 { background: #f4efe6; color: #7a5a1e; }
-  .is-locked .pv-thumb { background: var(--bg-muted); color: var(--faint); }
-  .pv-lock { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
-  .pv-card-body { padding: 10px 12px 12px; display: grid; gap: 6px; }
-  .pv-title { font-weight: 500; font-size: 13px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pv-body { display: grid; grid-template-columns: 200px 1fr; min-height: 470px; }
+  .pv-side { display: flex; flex-direction: column; gap: 2px; padding: 14px 10px; background: #fbfbfa; border-right: 1px solid var(--border); }
+  .pv-brand { display: flex; align-items: center; gap: 8px; padding: 2px 8px 14px; font-weight: 650; color: var(--ink); font-size: 13px; letter-spacing: -0.01em; }
+  .pv-link { display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: 6px; color: var(--ink-2); font-weight: 500; }
+  .pv-link :global(svg) { color: var(--muted); }
+  .pv-link.is-cur { background: #fff; border: 1px solid var(--border); padding: 5px 7px; box-shadow: var(--shadow-xs); color: var(--ink); }
+  .pv-link.is-cur :global(svg) { color: var(--brand); }
+  .pv-link.muted { color: var(--faint); }
+  .pv-link :global(.pv-end) { margin-left: auto; }
+  .pv-pill { margin-left: auto; font-size: 10.5px; padding: 1px 7px; border-radius: 99px; background: var(--brand-50); color: var(--brand-ink); border: 1px solid var(--brand-100); }
+  .pv-label { font-size: 10.5px; color: var(--faint); padding: 14px 8px 4px; font-weight: 500; }
+  .sw { width: 8px; height: 8px; border-radius: 2px; flex: none; display: inline-block; }
+  .sw.t1 { background: #8fb9a8; } .sw.t2 { background: var(--brand); } .sw.t3 { background: #1d2a25; }
+  .pv-user { margin-top: auto; display: flex; align-items: center; gap: 9px; padding: 10px 8px 2px; border-top: 1px solid var(--border); }
+  .pv-av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: #fff; font-size: 10px; font-weight: 600; flex: none; }
+  .pv-user b { display: block; font-weight: 500; color: var(--ink); font-size: 12px; }
+  .pv-user small { color: var(--muted); font-size: 11px; }
+
+  .pv-main { padding: 20px 24px 24px; min-width: 0; }
+  .pv-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .pv-h1 { font-size: 18px; font-weight: 600; color: var(--ink); letter-spacing: -0.02em; }
+  .pv-sub { color: var(--muted); margin-top: 2px; font-size: 12px; }
+  .pv-tools { display: flex; gap: 8px; align-items: center; }
+  .pv-search { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px; width: 180px; border: 1px solid var(--border); border-radius: 6px; color: var(--faint); background: #fff; }
+  .pv-btn { display: inline-flex; align-items: center; height: 30px; padding: 0 11px; border-radius: 6px; background: var(--ink); color: #fff; font-weight: 500; white-space: nowrap; }
+  .pv-tabs { display: flex; gap: 18px; margin: 16px 0 14px; border-bottom: 1px solid var(--border); }
+  .pv-tabs span { padding: 0 0 9px; color: var(--muted); font-weight: 500; }
+  .pv-tabs .on { color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); }
+
+  .pv-continue { display: grid; grid-template-columns: 148px 1fr auto; gap: 16px; align-items: center; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+  .pv-continue img { width: 148px; height: 84px; object-fit: cover; border-radius: 7px; }
+  .pv-kicker { font-size: 11px; color: var(--brand-ink); font-weight: 500; }
+  .pv-ctitle { font-size: 14px; font-weight: 600; color: var(--ink); margin: 2px 0 2px; letter-spacing: -0.01em; }
+  .pv-cmeta { color: var(--muted); font-size: 11.5px; }
+  .pv-bar { height: 5px; border-radius: 9px; background: var(--bg-muted); margin-top: 10px; overflow: hidden; max-width: 260px; }
+  .pv-bar i { display: block; height: 100%; background: var(--brand); border-radius: inherit; }
+  .pv-bar.thin { height: 4px; margin-top: 10px; }
+  .pv-play { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; margin-right: 6px; border-radius: 6px; border: 1px solid var(--border-strong); color: var(--ink); font-weight: 500; background: #fff; }
+
+  .pv-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+  .pv-card { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #fff; }
+  .pv-thumb { position: relative; aspect-ratio: 16 / 9; background: var(--bg-muted); }
+  .pv-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .is-locked .pv-thumb img { filter: grayscale(1) brightness(1.05) contrast(.85); opacity: .55; }
+  .pv-lock { position: absolute; left: 8px; top: 8px; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 5px; background: rgba(12,13,15,.78); color: #fff; font-size: 10.5px; font-weight: 500; }
+  .pv-card-body { padding: 10px 11px 12px; }
+  .pv-title { font-weight: 600; color: var(--ink); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .is-locked .pv-title { color: var(--muted); }
-  .pv-meta { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 11.5px; }
-  .pv-tier { font-size: 10.5px; font-weight: 500; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--border); }
-  .pv-tier.t1 { color: var(--brand-ink); background: var(--brand-50); border-color: var(--brand-100); }
-  .pv-tier.t2 { color: #2a4c9b; background: #eef3fc; border-color: #d6e1f6; }
-  .pv-tier.t3 { color: #7a5a1e; background: #faf5ea; border-color: #ecdfc3; }
-  .pv-bar { height: 4px; border-radius: 4px; background: var(--bg-muted); overflow: hidden; margin-top: 2px; }
-  .pv-bar span { display: block; height: 100%; background: var(--brand); border-radius: 4px; }
-  .pv-open { font-size: 11.5px; font-weight: 500; color: var(--brand); display: inline-flex; gap: 4px; align-items: center; }
-  .pv-locked-line { font-size: 11.5px; color: var(--muted); display: inline-flex; gap: 5px; align-items: center; }
+  .pv-meta { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; margin-top: 3px; }
+  .pv-done { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; color: var(--brand-ink); font-size: 11px; font-weight: 500; }
 
   @media (max-width: 1024px) {
-    .pv-body { grid-template-columns: 180px 1fr; }
+    .pv-body { grid-template-columns: 1fr; }
+    .pv-side { display: none; }
     .pv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
-  @media (max-width: 720px) {
-    .pv-body { grid-template-columns: 1fr; min-height: 0; }
-    .pv-side { display: none; }
+  @media (max-width: 620px) {
+    .pv-search, .pv-tabs span:nth-child(3) { display: none; }
     .pv-main { padding: 16px; }
-    .pv-head .btn { display: none; }
-    .pv-grid { gap: 10px; }
-    .pv-card:nth-child(n+5) { display: none; }
-    .pv-url { transform: none; }
+    .pv-continue { grid-template-columns: 96px 1fr; }
+    .pv-continue img { width: 96px; height: 64px; }
+    .pv-play { display: none; }
+    .pv-body { min-height: 0; }
   }
 </style>
