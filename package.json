@@ -1,5 +1,5 @@
 {
-  "name": "member-test-site",
+  "name": "memberhub",
   "type": "module",
   "version": "0.1.0",
   "private": true,
@@ -7,8 +7,8 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro build && wrangler dev",
-    "db:migrate:local": "wrangler d1 migrations apply member_db --local",
-    "db:migrate:remote": "wrangler d1 migrations apply member_db --remote",
+    "db:migrate:local": "wrangler d1 migrations apply memberhub_db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply memberhub_db --remote",
     "deploy": "astro build && wrangler deploy",
     "cf-typegen": "wrangler types --strict-vars=false"
   },

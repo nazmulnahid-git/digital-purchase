@@ -1,15 +1,16 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "member-test-site",
+  "name": "memberhub",
+  "account_id": "7fd6d4c86e62027586d710ca32103ed0",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "member_db",
+      "database_name": "memberhub_db",
       // Replace with the id printed by: npx wrangler d1 create member_db
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "885847d9-251a-434d-b0dc-7730c3d1760b",
       "migrations_dir": "migrations"
     }
   ],

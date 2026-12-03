@@ -36,7 +36,7 @@ Pay with test card `4242 4242 4242 4242`, any future expiry date and any CVC.
 
 ```sh
 npx wrangler login
-npx wrangler d1 create member_db          # paste the database_id into wrangler.jsonc
+npx wrangler d1 create memberhub_db          # paste the database_id into wrangler.jsonc
 npm run db:migrate:remote
 npx wrangler secret put STRIPE_SECRET_KEY
 npx wrangler secret put STRIPE_WEBHOOK_SECRET
