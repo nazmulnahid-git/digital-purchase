@@ -1,0 +1,32 @@
+---
+import { BILLINGS, TIERS, priceLabel, type Billing, type Tier } from "../lib/plans";
+import { hasAccess } from "../lib/ledger";
+
+const sub = Astro.locals.sub;
+const active = hasAccess(sub) ? sub : null;
+const tiers = Object.keys(TIERS) as Tier[];
+const billings = Object.keys(BILLINGS) as Billing[];
+---
+<div class="grid" id="pricing">
+  {tiers.map((t) => (
+    <div class="card">
+      <h3 style="margin-top:0">{TIERS[t].name}</h3>
+      <ul class="muted">{TIERS[t].perks.map((p) => <li>{p}</li>)}</ul>
+      <table>
+        {billings.map((b) => {
+          const current = active?.tier === t && active?.billing === b;
+          return (
+            <tr>
+              <td>{BILLINGS[b].label}<br /><strong>{priceLabel(t, b)}</strong></td>
+              <td style="text-align:right">
+                {current
+                  ? <span class="tag">Current</span>
+                  : <a class={active ? "btn secondary" : "btn"} href={`/checkout?tier=${t}&billing=${b}`}>{active ? "Switch" : "Buy"}</a>}
+              </td>
+            </tr>
+          );
+        })}
+      </table>
+    </div>
+  ))}
+</div>

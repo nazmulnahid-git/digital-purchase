@@ -1,0 +1,36 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "member-test-site",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "member_db",
+      // Replace with the id printed by: npx wrangler d1 create member_db
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "SITE_NAME": "MemberHub (test)",
+    // Gateway for new purchases (see src/lib/gateways/index.ts). Only "stripe" for now.
+    "PAYMENT_GATEWAY": "stripe",
+    // Query params that count as a referral code, e.g. /?ref=alice or /?via=alice
+    "REF_PARAMS": "ref,aff,via,fpr",
+    "REF_COOKIE_DAYS": "30",
+    // "first" = first referral wins, "last" = most recent referral wins
+    "REF_ATTRIBUTION": "last",
+    // POST target for server-to-server events (leave empty to only log locally)
+    "AFFILIATE_WEBHOOK_URL": "",
+    // Optional image pixel fired on the thank-you page.
+    // Placeholders: {ref} {order_id} {amount} {currency} {tier} {billing} {type} {email} {user_id}
+    "CONVERSION_PIXEL_URL": ""
+  }
+  // Secrets (set with `npx wrangler secret put NAME`):
+  //   ADMIN_KEY                 - password for /admin
+  //   AFFILIATE_WEBHOOK_SECRET  - HMAC key for the X-Signature header
+  //   STRIPE_SECRET_KEY         - sk_test_... / rk_test_... (restricted key recommended)
+  //   STRIPE_WEBHOOK_SECRET     - whsec_... for /api/webhooks/stripe
+}

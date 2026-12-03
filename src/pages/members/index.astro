@@ -1,0 +1,24 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import { TIERS, type Tier } from "../../lib/plans";
+
+const current = Astro.locals.tier!; // middleware guarantees access
+const tiers = Object.keys(TIERS) as Tier[];
+---
+<Layout title="Members">
+  <h1>Members area</h1>
+  <p>Your access level: <strong>{TIERS[current].name}</strong></p>
+  <div class="grid">
+    {tiers.map((t) => {
+      const unlocked = TIERS[t].rank <= TIERS[current].rank;
+      return (
+        <div class="card">
+          <h3 style="margin-top:0">{TIERS[t].name} content</h3>
+          {unlocked
+            ? <a class="btn" href={`/members/${t}`}>Open</a>
+            : <a class="btn secondary" href={`/members/${t}`}>Locked — upgrade</a>}
+        </div>
+      );
+    })}
+  </div>
+</Layout>

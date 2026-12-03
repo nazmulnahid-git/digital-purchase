@@ -1,0 +1,30 @@
+{
+  "name": "member-test-site",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro build && wrangler dev",
+    "db:migrate:local": "wrangler d1 migrations apply member_db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply member_db --remote",
+    "deploy": "astro build && wrangler deploy",
+    "cf-typegen": "wrangler types"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^14.4.10",
+    "astro": "^7.4.14",
+    "stripe": "^23.2.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.170.0"
+  },
+  "allowScripts": {
+    "workerd@1.20261123.1": true,
+    "workerd@1.20261129.1": true,
+    "esbuild@0.28.2": true,
+    "sharp@0.35.5": true,
+    "sharp@0.35.6": true
+  }
+}

@@ -1,0 +1,6 @@
+ADMIN_KEY=change-me
+AFFILIATE_WEBHOOK_SECRET=dev-secret
+# Stripe test keys: https://dashboard.stripe.com/test/apikeys
+STRIPE_SECRET_KEY=
+# Printed by: stripe listen --forward-to localhost:4321/api/webhooks/stripe
+STRIPE_WEBHOOK_SECRET=

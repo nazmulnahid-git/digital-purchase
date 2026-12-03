@@ -1,0 +1,66 @@
+---
+import { env } from "cloudflare:workers";
+import { TIERS } from "../lib/plans";
+
+interface Props { title?: string }
+const { title } = Astro.props;
+const { user, tier, ref } = Astro.locals;
+const msg = Astro.url.searchParams.get("msg");
+const siteName = env.SITE_NAME || "MemberHub";
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title ? `${title} · ${siteName}` : siteName}</title>
+    <link rel="icon" href="data:," />
+    <style is:global>
+      :root { font-family: system-ui, sans-serif; color: #222; background: #fafafa; }
+      body { max-width: 960px; margin: 0 auto; padding: 0 16px 48px; }
+      header { display: flex; gap: 16px; align-items: center; padding: 16px 0; border-bottom: 1px solid #ddd; margin-bottom: 24px; }
+      header .brand { font-weight: 700; margin-right: auto; text-decoration: none; color: inherit; }
+      a { color: #2155d6; }
+      button, .btn { font: inherit; padding: 6px 12px; border: 1px solid #2155d6; background: #2155d6; color: #fff; border-radius: 4px; cursor: pointer; text-decoration: none; display: inline-block; }
+      button.secondary, .btn.secondary { background: #fff; color: #2155d6; }
+      button.danger { background: #fff; color: #c0392b; border-color: #c0392b; }
+      button:disabled { opacity: .5; cursor: default; }
+      input { font: inherit; padding: 6px 8px; border: 1px solid #bbb; border-radius: 4px; width: 100%; box-sizing: border-box; }
+      form.stack { display: grid; gap: 10px; max-width: 360px; }
+      .card { background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 16px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+      .msg { background: #fff8d6; border: 1px solid #e8d36a; padding: 8px 12px; border-radius: 4px; margin-bottom: 16px; }
+      .muted { color: #777; font-size: .9em; }
+      .tag { font-size: .8em; background: #e7eefc; color: #2155d6; padding: 2px 6px; border-radius: 3px; }
+      table { border-collapse: collapse; width: 100%; font-size: .9em; background: #fff; }
+      th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eee; vertical-align: top; }
+      footer { margin-top: 48px; border-top: 1px solid #ddd; padding-top: 12px; }
+      .inline { display: inline; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/">{siteName}</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/members">Members</a>
+      {user ? (
+        <>
+          <a href="/account">Account{tier && <> <span class="tag">{TIERS[tier].name.split(" ")[0]}</span></>}</a>
+          <form class="inline" method="post" action="/actions/logout"><button class="secondary">Log out</button></form>
+        </>
+      ) : (
+        <>
+          <a href="/login">Log in</a>
+          <a class="btn" href="/signup">Sign up</a>
+        </>
+      )}
+    </header>
+    {msg && <div class="msg">{msg}</div>}
+    <main><slot /></main>
+    <footer class="muted">
+      Test site: no real payments are taken.
+      Referral cookie: <code id="ref-code">{ref ?? "none"}</code>
+      {user && <> · Logged in as {user.email} (user #{user.id}, referred by: {user.ref_code ?? "nobody"})</>}
+    </footer>
+  </body>
+</html>
