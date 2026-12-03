@@ -15,10 +15,10 @@ const PBKDF2_ITERATIONS = 100_000; // Workers' maximum
 const enc = new TextEncoder();
 const toHex = (buf: ArrayBuffer | Uint8Array) =>
   [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-const fromHex = (hex: string) =>
+const fromHex = (hex: string): Uint8Array<ArrayBuffer> =>
   new Uint8Array(hex.match(/../g)!.map((h) => parseInt(h, 16)));
 
-async function pbkdf2(password: string, salt: Uint8Array): Promise<string> {
+async function pbkdf2(password: string, salt: Uint8Array<ArrayBuffer>): Promise<string> {
   const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits(
     { name: "PBKDF2", hash: "SHA-256", salt, iterations: PBKDF2_ITERATIONS },
