@@ -1,0 +1,87 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { defaultGateway, gatewayFor, GatewayError, type Quote } from "../lib/gateways";
+import { planChange } from "../lib/ledger";
+import { INSTALLMENT_COUNT, PRICES, isBilling, isTier, money, planName } from "../lib/plans";
+
+const tier = Astro.url.searchParams.get("tier");
+const billing = Astro.url.searchParams.get("billing");
+if (!isTier(tier) || !isBilling(billing)) return Astro.redirect("/#pricing");
+
+const { user, sub, ref } = Astro.locals;
+if (!user) {
+  const back = `/checkout?tier=${tier}&billing=${billing}`;
+  return Astro.redirect(`/signup?next=${encodeURIComponent(back)}`);
+}
+
+const change = planChange(sub, tier, billing);
+// Existing plans stay on the gateway they were bought with; new purchases use the default.
+const gw = change.current ? gatewayFor(change.current) : defaultGateway();
+
+let error = "";
+if (Astro.request.method === "POST" && change.allowed && gw.isConfigured()) {
+  try {
+    const { redirect } = await gw.start(user, change, { origin: Astro.url.origin, ref });
+    return Astro.redirect(redirect);
+  } catch (e) {
+    if (!(e instanceof GatewayError)) throw e;
+    error = e.message;
+  }
+}
+
+let quote: Quote | null = null;
+if (change.allowed && gw.isConfigured()) {
+  try {
+    quote = await gw.quote(user, change);
+  } catch (e) {
+    if (!(e instanceof GatewayError)) throw e;
+    error ||= e.message;
+  }
+}
+
+const title = { new: "Checkout", upgrade: "Upgrade", downgrade: "Downgrade", resume: "Resume plan", same: "Checkout" }[change.kind];
+---
+<Layout title={title}>
+  <h1>{title}</h1>
+  {error && <div class="msg">{error}</div>}
+  <div class="card" style="max-width:520px">
+    {change.current && <p class="muted">Current plan: {planName(change.current.tier, change.current.billing)}</p>}
+    <p><strong>{planName(tier, billing)}</strong></p>
+    {billing === "installment" && (
+      <p class="muted">
+        Lifetime access paid in {INSTALLMENT_COUNT} monthly payments of {money(PRICES[tier].installment)}.
+        You pay the first one today; after the last payment the plan never expires.
+      </p>
+    )}
+
+    {!gw.isConfigured() ? (
+      <p>{gw.label} isn't configured: set <code>STRIPE_SECRET_KEY</code> and <code>STRIPE_WEBHOOK_SECRET</code> (see README).</p>
+    ) : !change.allowed ? (
+      <p>{change.reason} <a href="/account">Back to account</a></p>
+    ) : change.kind === "resume" ? (
+      <form method="post">
+        <p>Your plan is set to cancel at the end of the period. Resume it at no cost?</p>
+        <button>Resume plan</button>
+      </form>
+    ) : quote && (
+      <form method="post">
+        <table>
+          {quote.lines.map((l) => (
+            <tr><td>{l.label}</td><td style="text-align:right">{money(l.amount_cents)}</td></tr>
+          ))}
+          <tr>
+            <th>{quote.total_cents < 0 ? "Credited to you" : "Due today"}</th>
+            <th style="text-align:right">{money(Math.abs(quote.total_cents))}</th>
+          </tr>
+        </table>
+        {quote.note && <p class="muted">{quote.note}</p>}
+        <p class="muted">
+          Paid via {gw.label}{gw.isTestMode() && <> (test mode: use card 4242 4242 4242 4242)</>}.
+          {(user.ref_code ?? ref) && <> Referral <code>{user.ref_code ?? ref}</code> will be credited.</>}
+        </p>
+        <button>{change.mode === "in_place" ? "Confirm change" : quote.total_cents > 0 ? `Continue to payment` : "Confirm"}</button>
+        <a href="/#pricing" style="margin-left:8px">Cancel</a>
+      </form>
+    )}
+  </div>
+</Layout>

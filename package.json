@@ -10,7 +10,7 @@
     "db:migrate:local": "wrangler d1 migrations apply member_db --local",
     "db:migrate:remote": "wrangler d1 migrations apply member_db --remote",
     "deploy": "astro build && wrangler deploy",
-    "cf-typegen": "wrangler types"
+    "cf-typegen": "wrangler types --strict-vars=false"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.10",

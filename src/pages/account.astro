@@ -1,0 +1,106 @@
+---
+import { env } from "cloudflare:workers";
+import Layout from "../layouts/Layout.astro";
+import Pricing from "../components/Pricing.astro";
+import { gatewayFor } from "../lib/gateways";
+import { hasAccess, type Order, type SubStatus } from "../lib/ledger";
+import { isRecurring, money, planName } from "../lib/plans";
+
+const { user, sub } = Astro.locals;
+if (!user) return Astro.redirect("/login?next=/account");
+
+const { results: orders } = await env.DB.prepare("SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC")
+  .bind(user.id).all<Order>();
+
+const active = hasAccess(sub);
+const gw = sub ? gatewayFor(sub) : null;
+const fmt = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }) + " UTC" : "never";
+
+const STATUS: Record<SubStatus, { label: string; bad?: boolean }> = {
+  active: { label: "active" },
+  canceled: { label: "canceling at period end" },
+  past_due: { label: "past due", bad: true },
+  ended: { label: "ended", bad: true },
+  refunded: { label: "refunded", bad: true },
+};
+
+function periodText() {
+  if (!sub) return "";
+  if (sub.status === "ended") return "This plan has ended.";
+  if (sub.status === "refunded") return "This plan was refunded; access removed.";
+  if (sub.period_end === null) return "Access never expires.";
+  if (sub.status === "canceled") return `Access until ${fmt(sub.period_end)}.`;
+  if (sub.billing === "installment") return `Next installment due ${fmt(sub.period_end)}.`;
+  if (sub.status === "past_due") return `Payment failed. The provider will retry; current period ends ${fmt(sub.period_end)}.`;
+  return `Renews ${fmt(sub.period_end)}.`;
+}
+
+const canCancel = active && sub.status === "active" && isRecurring(sub.billing) && !!sub.external_id;
+const canResume = active && sub.status === "canceled";
+const canAdvance = active && !!sub.external_id && sub.period_end !== null && !!gw?.isTestMode() && !!gw?.advanceTime;
+const canPortal = !!gw?.portalUrl;
+---
+<Layout title="Account">
+  <h1>Your account</h1>
+
+  <div class="card">
+    <h2 style="margin-top:0">Membership</h2>
+    {!sub ? (
+      <p>No membership yet. <a href="/#pricing">Choose a plan</a>.</p>
+    ) : (
+      <>
+        <p>
+          <strong>{planName(sub.tier, sub.billing)}</strong> —
+          <span class="tag" style={STATUS[sub.status].bad ? "background:#fde2e0;color:#c0392b" : ""}>{STATUS[sub.status].label}</span>
+          <span class="muted"> via {gw?.label ?? sub.gateway}</span>
+        </p>
+        {sub.billing === "installment" && <p>Installments paid: {sub.installments_paid} of {sub.installments_total}</p>}
+        <p class="muted">{periodText()}</p>
+
+        <form method="post" action="/actions/subscription" style="display:flex;gap:8px;flex-wrap:wrap">
+          {canAdvance && (
+            <button name="op" value="advance" title="Moves the Stripe test clock past the next billing date so a real renewal is charged">
+              Advance test clock to next renewal
+            </button>
+          )}
+          {canCancel && <button class="danger" name="op" value="cancel">Cancel at period end</button>}
+          {canResume && <button name="op" value="resume">Resume plan</button>}
+          {canPortal && <button class="secondary" name="op" value="portal">Billing portal</button>}
+        </form>
+      </>
+    )}
+  </div>
+
+  <h2>{active ? "Change plan" : "Buy a plan"}</h2>
+  <p class="muted">
+    Monthly ↔ yearly and tier changes on recurring plans are prorated by the payment provider.
+    Moving to Lifetime or installments credits the unused value of your current plan.
+  </p>
+  <Pricing />
+
+  <h2>Order history</h2>
+  {orders.length === 0 ? <p class="muted">No orders yet.</p> : (
+    <table>
+      <tr><th>#</th><th>Date</th><th>Type</th><th>Plan</th><th>Amount</th><th>Referral</th><th>Gateway</th></tr>
+      {orders.map((o) => (
+        <tr>
+          <td>{o.id}</td>
+          <td>{fmt(o.created_at)}</td>
+          <td>
+            {o.type}
+            {o.related_order_id && <span class="muted"><br />for order #{o.related_order_id}</span>}
+            {o.refunded_cents > 0 && <span class="muted"><br />{o.refunded_cents >= o.amount_cents ? "fully" : money(o.refunded_cents)} refunded</span>}
+          </td>
+          <td>{planName(o.tier, o.billing)}{o.from_tier && <span class="muted"><br />from {planName(o.from_tier, o.from_billing!)}</span>}</td>
+          <td>
+            {money(o.amount_cents)}
+            {o.credit_cents > 0 && <span class="muted"><br />({money(o.gross_cents)} − {money(o.credit_cents)} credit)</span>}
+          </td>
+          <td>{o.ref_code ?? "—"}</td>
+          <td class="muted">{o.gateway}<br /><code>{o.external_id}</code></td>
+        </tr>
+      ))}
+    </table>
+  )}
+</Layout>

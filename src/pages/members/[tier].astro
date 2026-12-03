@@ -1,0 +1,16 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import { isTier, TIERS } from "../../lib/plans";
+
+const { tier } = Astro.params;
+if (!isTier(tier)) return Astro.redirect("/members");
+// Middleware has already redirected users whose tier is too low.
+---
+<Layout title={`${TIERS[tier].name} content`}>
+  <h1>{TIERS[tier].name} content</h1>
+  <div class="card">
+    <p>🔓 This is secret {TIERS[tier].name} material. If you can read this, the access check passed.</p>
+    <ul>{TIERS[tier].perks.map((p) => <li>{p}</li>)}</ul>
+  </div>
+  <p><a href="/members">← Back</a></p>
+</Layout>

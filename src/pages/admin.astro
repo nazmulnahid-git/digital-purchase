@@ -1,0 +1,164 @@
+---
+import { env } from "cloudflare:workers";
+import Layout from "../layouts/Layout.astro";
+import { sha256 } from "../lib/auth";
+import { emitEvent } from "../lib/affiliate";
+import { defaultGateway, gatewayFor, GatewayError } from "../lib/gateways";
+import type { Order, Subscription } from "../lib/ledger";
+import { money, planName } from "../lib/plans";
+
+const COOKIE = "admin";
+const adminKey = env.ADMIN_KEY;
+
+// --- gate --------------------------------------------------------------
+let authed = false;
+if (adminKey) {
+  const expected = await sha256(adminKey);
+  const given = Astro.url.searchParams.get("key");
+  if (given !== null) {
+    if (given === adminKey) {
+      Astro.cookies.set(COOKIE, expected, {
+        path: "/", httpOnly: true, sameSite: "lax", secure: Astro.url.protocol === "https:", maxAge: 7 * 86400,
+      });
+      return Astro.redirect("/admin");
+    }
+  }
+  authed = Astro.cookies.get(COOKIE)?.value === expected;
+}
+
+// --- actions -----------------------------------------------------------
+let message = "";
+if (authed && Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const op = String(form.get("op"));
+  try {
+    if (op === "refund") {
+      const order = await env.DB.prepare("SELECT * FROM orders WHERE id = ?")
+        .bind(Number(form.get("order_id"))).first<Order>();
+      if (!order) message = "Order not found.";
+      else {
+        await gatewayFor(order).refund(order);
+        message = `Refund requested for order #${order.id}. It appears below once the gateway webhook arrives.`;
+      }
+    } else if (op === "test") {
+      const evt = await emitEvent("webhook.test", null, { hello: "world" });
+      message = `Test event ${evt.id} sent.`;
+    }
+  } catch (e) {
+    if (!(e instanceof GatewayError)) throw e;
+    message = e.message;
+  }
+}
+
+// --- data --------------------------------------------------------------
+const gw = defaultGateway();
+const q = <T,>(sql: string) => env.DB.prepare(sql).all<T>().then((r) => r.results);
+const [users, subs, orders, events] = authed
+  ? await Promise.all([
+      q<{ id: number; email: string; ref_code: string | null; created_at: string }>(
+        "SELECT id, email, ref_code, created_at FROM users ORDER BY id DESC LIMIT 50"),
+      q<Subscription & { email: string }>(
+        "SELECT s.*, u.email FROM subscriptions s JOIN users u ON u.id = s.user_id ORDER BY s.updated_at DESC LIMIT 50"),
+      q<Order & { email: string }>(
+        "SELECT o.*, u.email FROM orders o JOIN users u ON u.id = o.user_id ORDER BY o.id DESC LIMIT 50"),
+      q<{ id: string; type: string; ref_code: string | null; payload: string; delivery_status: string; delivery_info: string | null; created_at: string }>(
+        "SELECT * FROM events ORDER BY created_at DESC LIMIT 50"),
+    ])
+  : [[], [], [], []];
+
+const pretty = (json: string) => { try { return JSON.stringify(JSON.parse(json), null, 2); } catch { return json; } };
+---
+<Layout title="Admin">
+  <h1>Admin</h1>
+  {!adminKey ? (
+    <p>Set the <code>ADMIN_KEY</code> secret to enable this page.</p>
+  ) : !authed ? (
+    <form class="stack" method="get">
+      <label>Admin key <input name="key" type="password" required /></label>
+      <button>Enter</button>
+    </form>
+  ) : (
+    <>
+      {message && <div class="msg">{message}</div>}
+
+      <div class="card">
+        <h2 style="margin-top:0">Config</h2>
+        <table>
+          <tr><td>Default gateway</td><td>{gw.label} ({gw.id})</td></tr>
+          <tr><td>Configured</td><td>{gw.isConfigured() ? "yes" : "no"}</td></tr>
+          <tr><td>Test mode</td><td>{gw.isTestMode() ? "yes" : "no"}</td></tr>
+          <tr><td>Gateway webhook endpoint</td><td><code>{Astro.url.origin}/api/webhooks/{gw.id}</code></td></tr>
+          <tr><td>Affiliate webhook URL</td><td>{env.AFFILIATE_WEBHOOK_URL ? <code>{env.AFFILIATE_WEBHOOK_URL}</code> : <span class="muted">not set (events only logged)</span>}</td></tr>
+          <tr><td>Affiliate webhook signing</td><td>{env.AFFILIATE_WEBHOOK_SECRET ? "HMAC-SHA256 in X-Signature" : "unsigned"}</td></tr>
+          <tr><td>Conversion pixel</td><td>{env.CONVERSION_PIXEL_URL ? <code>{env.CONVERSION_PIXEL_URL}</code> : <span class="muted">not set</span>}</td></tr>
+        </table>
+        <form method="post" style="margin-top:8px"><button name="op" value="test">Send test webhook</button></form>
+      </div>
+
+      <h2>Orders</h2>
+      <table>
+        <tr><th>#</th><th>Date</th><th>User</th><th>Type</th><th>Plan</th><th>Amount</th><th>Ref</th><th>Gateway id</th><th></th></tr>
+        {orders.map((o) => (
+          <tr>
+            <td>{o.id}</td>
+            <td>{o.created_at.slice(0, 19).replace("T", " ")}</td>
+            <td>{o.email}</td>
+            <td>{o.type}{o.related_order_id && <span class="muted"> (#{o.related_order_id})</span>}</td>
+            <td>{planName(o.tier, o.billing)}</td>
+            <td>
+              {money(o.amount_cents)}
+              {o.refunded_cents > 0 && <span class="muted"><br />refunded {money(o.refunded_cents)}</span>}
+            </td>
+            <td>{o.ref_code ?? "—"}</td>
+            <td class="muted"><code>{o.external_id}</code></td>
+            <td>
+              {o.type !== "refund" && o.amount_cents > 0 && o.refunded_cents < o.amount_cents && (
+                <form method="post">
+                  <input type="hidden" name="order_id" value={o.id} />
+                  <button class="danger" name="op" value="refund">Refund</button>
+                </form>
+              )}
+            </td>
+          </tr>
+        ))}
+      </table>
+
+      <h2>Subscriptions</h2>
+      <table>
+        <tr><th>User</th><th>Plan</th><th>Status</th><th>Period end</th><th>Installments</th><th>Gateway id</th></tr>
+        {subs.map((s) => (
+          <tr>
+            <td>{s.email}</td>
+            <td>{planName(s.tier, s.billing)}</td>
+            <td>{s.status}</td>
+            <td>{s.period_end ?? "never"}</td>
+            <td>{s.billing === "installment" ? `${s.installments_paid}/${s.installments_total}` : "—"}</td>
+            <td class="muted"><code>{s.external_id ?? "—"}</code></td>
+          </tr>
+        ))}
+      </table>
+
+      <h2>Users</h2>
+      <table>
+        <tr><th>#</th><th>Email</th><th>Referred by</th><th>Joined</th></tr>
+        {users.map((u) => (
+          <tr><td>{u.id}</td><td>{u.email}</td><td>{u.ref_code ?? "—"}</td><td>{u.created_at.slice(0, 19).replace("T", " ")}</td></tr>
+        ))}
+      </table>
+
+      <h2>Affiliate events</h2>
+      <table>
+        <tr><th>Time</th><th>Type</th><th>Ref</th><th>Delivery</th><th>Payload</th></tr>
+        {events.map((e) => (
+          <tr>
+            <td>{e.created_at.slice(0, 19).replace("T", " ")}</td>
+            <td>{e.type}</td>
+            <td>{e.ref_code ?? "—"}</td>
+            <td>{e.delivery_status}{e.delivery_info && <span class="muted"><br />{e.delivery_info}</span>}</td>
+            <td><details><summary>{e.id}</summary><pre style="white-space:pre-wrap;max-width:420px">{pretty(e.payload)}</pre></details></td>
+          </tr>
+        ))}
+      </table>
+    </>
+  )}
+</Layout>
