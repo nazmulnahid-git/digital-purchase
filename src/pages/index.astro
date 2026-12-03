@@ -1,13 +1,395 @@
 ---
 import Layout from "../layouts/Layout.astro";
-import Pricing from "../components/Pricing.astro";
+import Icon from "../components/ui/Icon.astro";
+import ProductPreview from "../components/landing/ProductPreview.astro";
+import { INSTALLMENT_COUNT, PRICES, TIERS, money, type Tier } from "../lib/plans";
+
+const { user, tier } = Astro.locals;
+const tiers = Object.keys(TIERS) as Tier[];
+/** $9, $19.50 — drop ".00" on whole dollars. */
+const usd = (cents: number) => "$" + (cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2));
+const from = usd(Math.min(...tiers.map((t) => PRICES[t].monthly)));
+
+const faqs: { q: string; a: string }[] = [
+  {
+    q: "What happens to my current plan when I upgrade or downgrade?",
+    a: "On monthly and yearly plans the change takes effect straight away and is prorated by Stripe: you pay only the difference for the rest of the current period, or get it back as credit when you move down.",
+  },
+  {
+    q: "Can I switch from a subscription to lifetime access?",
+    a: "Yes. The unused value of your current monthly or yearly plan is credited against the lifetime price, and the old subscription is closed so you are never billed twice.",
+  },
+  {
+    q: `How does the ${INSTALLMENT_COUNT}-payment plan work?`,
+    a: `You pay the first of ${INSTALLMENT_COUNT} monthly payments today and get access at once. After the last payment the plan becomes lifetime access and never expires.`,
+  },
+  {
+    q: "How do I cancel?",
+    a: "Cancel from Billing and plan in your account. You keep access until the end of the period you paid for, and you can resume before then at no cost.",
+  },
+  {
+    q: "Who handles my card details?",
+    a: "Stripe. Card numbers go straight to Stripe and never touch our servers. You can update cards and download invoices from the Stripe billing portal.",
+  },
+  {
+    q: "Is this a real store?",
+    a: "No, it runs in Stripe test mode and nothing is charged. Pay with card 4242 4242 4242 4242, any future expiry date and any CVC.",
+  },
+];
 ---
-<Layout>
-  <h1>Members-only content, three tiers.</h1>
-  <p>
-    Pick a tier and a payment option. T3 includes everything in T2, and T2 includes everything in T1.
-    You can upgrade or downgrade any time; unused time on your current plan is credited.
-  </p>
-  <h2>Pricing</h2>
-  <Pricing />
+<Layout description={`MemberHub: a members-only library of courses, templates and live sessions. Three plans from ${from} a month.`}>
+  <!-- HERO -->
+  <section class="hero" data-enter>
+    <div class="container">
+      <div class="hero-copy">
+        <div class="hero-title">
+        <a class="hero-pill" href="/pricing">
+          <span class="badge badge-brand">Lifetime</span>
+          Pay in {INSTALLMENT_COUNT} monthly payments and keep access for good
+          <Icon name="chevronRight" size={14} />
+        </a>
+        <h1>Courses, templates and live sessions for members</h1>
+        </div>
+        <div class="hero-side">
+        <p class="lead">
+          One membership opens a growing library of courses, project files and monthly live Q&amp;As.
+          Three plans from <strong>{from} a month</strong>, or pay once and keep it for life.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary btn-lg" href="/pricing">See plans <Icon name="arrowRight" class="arrow" /></a>
+          {user && tier ? (
+            <a class="btn btn-lg" href="/members">Open your library</a>
+          ) : (
+            <a class="btn btn-lg" href={user ? "/account" : "/signup"}>{user ? "Open your account" : "Create an account"}</a>
+          )}
+        </div>
+        <ul class="hero-facts">
+          <li><Icon name="check" size={15} /> Monthly, yearly or once</li>
+          <li><Icon name="check" size={15} /> Cancel any time</li>
+          <li><Icon name="check" size={15} /> Payments by Stripe</li>
+        </ul>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <ProductPreview />
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section id="features" class="section">
+    <div class="container">
+      <div class="section-head">
+        <h2>What a membership includes</h2>
+        <p class="lead">Each plan adds to the one below it, so Pro has everything in Starter and Elite has everything we publish.</p>
+      </div>
+
+      <div class="bento">
+        <article class="feat feat-wide">
+          <div class="feat-photo"><img src="/images/hero-workspace.jpg" alt="A member working through a course lesson on a laptop at a bright desk" width="1600" height="1000" loading="lazy" decoding="async" /></div>
+          <div class="feat-body">
+            <span class="badge badge-brand">Starter and up</span>
+            <h3>A course library that grows each month</h3>
+            <p class="muted">Step-by-step courses and ready-to-use templates, with new lessons added every month.</p>
+          </div>
+        </article>
+        <article class="feat">
+          <div class="feat-photo"><img src="/images/community.jpg" alt="Members talking around a table at a meetup" width="1200" height="900" loading="lazy" decoding="async" /></div>
+          <div class="feat-body">
+            <span class="badge badge-brand">Starter and up</span>
+            <h3>Member community and forums</h3>
+            <p class="muted">Ask questions, share work and find people taking the same course.</p>
+          </div>
+        </article>
+        <article class="feat">
+          <div class="feat-photo"><img src="/images/live-session.jpg" alt="A host answering questions in a live online session" width="1200" height="900" loading="lazy" decoding="async" /></div>
+          <div class="feat-body">
+            <span class="badge badge-info">Pro and up</span>
+            <h3>Live Q&amp;A every month</h3>
+            <p class="muted">Bring your questions to a monthly live session. Every recording lands in your library.</p>
+          </div>
+        </article>
+        <article class="feat feat-wide">
+          <div class="feat-photo"><img src="/images/one-on-one.jpg" alt="Two people reviewing a project together on a call" width="1200" height="900" loading="lazy" decoding="async" /></div>
+          <div class="feat-body">
+            <span class="badge badge-warn">Elite</span>
+            <h3>A 1:1 call with an expert</h3>
+            <p class="muted">Book time to go through your own project, plus masterclasses and early access to new courses.</p>
+          </div>
+        </article>
+      </div>
+
+      <ul class="mini-feats">
+        <li><span class="mini-ico"><Icon name="download" /></span><div><h4>Project files</h4><p>Download the files behind every Pro lesson.</p></div></li>
+        <li><span class="mini-ico"><Icon name="calendar" /></span><div><h4>New lessons monthly</h4><p>Fresh material lands in the library each month.</p></div></li>
+        <li><span class="mini-ico"><Icon name="refresh" /></span><div><h4>Change plan any time</h4><p>Upgrades and downgrades are prorated to the day.</p></div></li>
+        <li><span class="mini-ico"><Icon name="shield" /></span><div><h4>Stripe checkout</h4><p>Cards, wallets and Link, with receipts by email.</p></div></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section id="how-it-works" class="section section-subtle">
+    <div class="container">
+      <div class="section-head">
+        <h2>From plan to library in three steps</h2>
+        <p class="lead">Access opens as soon as Stripe confirms the payment, usually within a few seconds.</p>
+      </div>
+      <ol class="steps">
+        <li class="step">
+          <div class="step-ui" aria-hidden="true">
+            <div class="ui-seg">
+              <span>Monthly</span><span class="on">Yearly</span><span>{INSTALLMENT_COUNT} payments</span><span>Lifetime</span>
+            </div>
+            <div class="ui-plan">
+              <div><b>Pro</b><small>Billed yearly</small></div>
+              <div class="num"><b>{usd(PRICES.t2.yearly)}</b><small>/yr</small></div>
+            </div>
+          </div>
+          <span class="step-n">1</span>
+          <h3>Choose a plan and billing</h3>
+          <p class="muted">Pick Starter, Pro or Elite, then pay monthly, yearly, in {INSTALLMENT_COUNT} payments or once.</p>
+        </li>
+        <li class="step">
+          <div class="step-ui" aria-hidden="true">
+            <div class="ui-row"><span>Pro · Yearly</span><span class="num">{money(PRICES.t2.yearly)}</span></div>
+            <div class="ui-row muted"><span>Tax</span><span class="num">$0.00</span></div>
+            <div class="ui-row total"><span>Due today</span><span class="num">{money(PRICES.t2.yearly)}</span></div>
+            <div class="ui-pay"><Icon name="lock" size={12} /> Pay {money(PRICES.t2.yearly)}</div>
+          </div>
+          <span class="step-n">2</span>
+          <h3>Pay securely with Stripe</h3>
+          <p class="muted">Check out on this site or on Stripe's page. Cards, Apple Pay, Google Pay and Link.</p>
+        </li>
+        <li class="step">
+          <div class="step-ui" aria-hidden="true">
+            <div class="ui-course">
+              <span class="ui-thumb"><Icon name="video" size={16} /></span>
+              <div><b>Advanced workshops</b><small>Pro · 9 lessons</small></div>
+              <span class="ui-open"><Icon name="unlock" size={13} /></span>
+            </div>
+            <div class="ui-course">
+              <span class="ui-thumb"><Icon name="calendar" size={16} /></span>
+              <div><b>Q&amp;A recordings</b><small>Pro · 8 sessions</small></div>
+              <span class="ui-open"><Icon name="unlock" size={13} /></span>
+            </div>
+          </div>
+          <span class="step-n">3</span>
+          <h3>Open your library</h3>
+          <p class="muted">Every course in your plan and the plans below it opens at once. Upgrade later and more opens.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- PLAN TEASER -->
+  <section id="plans" class="section">
+    <div class="container">
+      <div class="section-head section-head-row">
+        <div>
+          <h2>Plans and prices</h2>
+          <p class="lead">Three plans, four ways to pay. Save two months with yearly billing.</p>
+        </div>
+        <a class="link-arrow" href="/pricing">Compare all plans <Icon name="arrowRight" class="arrow" /></a>
+      </div>
+      <div class="plans">
+        {tiers.map((t) => (
+          <a class:list={["card", "plan", t === "t2" && "plan-featured"]} href="/pricing">
+            <div class="plan-top">
+              <h3>{TIERS[t].name}</h3>
+              {t === "t2" && <span class="badge badge-brand">Recommended</span>}
+            </div>
+            <p class="muted small plan-tagline">{TIERS[t].tagline}</p>
+            <div class="plan-price num">
+              <span class="from">from</span>
+              <b>{usd(PRICES[t].monthly)}</b>
+              <span class="per">/month</span>
+            </div>
+            <p class="small muted">or {usd(PRICES[t].lifetime)} once for lifetime access</p>
+            <ul class="plan-list">
+              {TIERS[t].features.slice(0, 3).map((f) => <li><Icon name="check" size={15} />{f}</li>)}
+            </ul>
+            <span class="plan-cta">See {TIERS[t].name} pricing <Icon name="arrowRight" size={14} class="arrow" /></span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq" class="section section-subtle">
+    <div class="container faq-grid">
+      <div class="faq-intro">
+        <h2>Questions about billing</h2>
+        <p class="lead">How plan changes, credits and cancellations work.</p>
+        <p class="muted small">Something else? Your account page shows every order and the current state of your plan.</p>
+      </div>
+      <div class="faq-list">
+        {faqs.map((f, i) => (
+          <details open={i === 0}>
+            <summary>{f.q}<Icon name="chevronDown" size={18} class="chev" /></summary>
+            <p>{f.a}</p>
+          </details>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- CLOSE -->
+  <section class="close">
+    <div class="container close-inner">
+      <div>
+        <h2>Starter plan, {from} a month</h2>
+        <p>Begin with the core library and move up when you need live sessions or a 1:1 call. Unused time is always credited.</p>
+      </div>
+      <div class="close-actions">
+        <a class="btn btn-primary btn-lg" href="/pricing">See plans <Icon name="arrowRight" class="arrow" /></a>
+        {!user && <a class="btn btn-lg btn-on-dark" href="/login">Log in</a>}
+      </div>
+    </div>
+  </section>
 </Layout>
+
+<style>
+  /* ------------------------------------------------ hero */
+  .hero { padding: clamp(56px, 8vw, 96px) 0 clamp(64px, 8vw, 112px); border-bottom: 1px solid var(--border); background: linear-gradient(var(--bg), var(--bg) 55%, var(--bg-subtle) 55%); }
+  .hero-copy { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px clamp(40px, 6vw, 88px); align-items: end; }
+  .hero-side { padding-bottom: 6px; }
+  .hero-pill { display: inline-flex; align-items: center; gap: 10px; padding: 4px 12px 4px 4px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-xs); color: var(--ink-2); font-size: 13px; font-weight: 500; margin-bottom: 24px; transition: border-color .15s, color .15s; }
+  .hero-pill:hover { border-color: var(--border-strong); color: var(--ink); }
+  .hero h1 { font-size: clamp(36px, 5.2vw, 64px); line-height: 1.04; letter-spacing: -0.038em; max-width: 13ch; }
+  .hero .lead { max-width: 520px; font-size: 17.5px; }
+  .hero .lead strong { color: var(--ink); font-weight: 600; }
+  .hero-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 28px; }
+  .hero-facts { list-style: none; margin: 24px 0 0; padding: 0; display: flex; gap: 10px 18px; flex-wrap: wrap; color: var(--muted); font-size: 13.5px; }
+  .hero-facts li { display: inline-flex; align-items: center; gap: 6px; }
+  .hero-facts :global(svg) { color: var(--brand); }
+  .hero-visual { margin-top: clamp(40px, 6vw, 64px); }
+
+  [data-enter] .hero-title > *, [data-enter] .hero-side > *, [data-enter] .hero-visual { animation: rise .7s var(--ease) both; }
+  [data-enter] .hero-title > :nth-child(2) { animation-delay: .05s; }
+  [data-enter] .hero-side > :nth-child(1) { animation-delay: .1s; }
+  [data-enter] .hero-side > :nth-child(2) { animation-delay: .15s; }
+  [data-enter] .hero-side > :nth-child(3) { animation-delay: .2s; }
+  [data-enter] .hero-visual { animation-delay: .25s; animation-duration: .9s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { [data-enter] .hero-title > *, [data-enter] .hero-side > *, [data-enter] .hero-visual { animation: none; } }
+
+  /* ------------------------------------------------ sections */
+  .section { padding: clamp(72px, 9vw, 120px) 0; }
+  .section-subtle { background: var(--bg-subtle); border-block: 1px solid var(--border); }
+  .section-head { max-width: 640px; margin-bottom: clamp(36px, 5vw, 56px); }
+  .section-head .lead { margin-top: 14px; }
+  .section-head-row { max-width: none; display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; }
+  .section-head-row > div { max-width: 640px; }
+
+  /* ------------------------------------------------ features bento */
+  .bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; }
+  .feat { grid-column: span 5; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-xl); overflow: hidden; box-shadow: var(--shadow-xs); }
+  .feat-wide { grid-column: span 7; }
+  .feat-photo { height: 300px; overflow: hidden; background: var(--bg-muted); border-bottom: 1px solid var(--border); }
+  .feat-photo img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s var(--ease); }
+  .feat:hover .feat-photo img { transform: scale(1.025); }
+  .feat-body { padding: 24px 28px 28px; display: grid; gap: 10px; justify-items: start; }
+  .feat-body h3 { font-size: 19px; letter-spacing: -0.02em; }
+  .feat-body p { font-size: 15px; max-width: 46ch; }
+
+  .mini-feats { list-style: none; margin: 56px 0 0; padding: 32px 0 0; border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; }
+  .mini-feats li { display: flex; gap: 14px; align-items: flex-start; }
+  .mini-ico { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 9px; background: var(--brand-50); color: var(--brand-ink); border: 1px solid var(--brand-100); }
+  .mini-feats h4 { font-size: 14.5px; margin-bottom: 4px; }
+  .mini-feats p { font-size: 14px; color: var(--muted); }
+
+  /* ------------------------------------------------ steps */
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; counter-reset: s; }
+  .step { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-xl); padding: 20px 24px 28px; box-shadow: var(--shadow-xs); display: flex; flex-direction: column; }
+  .step h3 { margin: 6px 0 8px; font-size: 18px; letter-spacing: -0.018em; }
+  .step p { font-size: 15px; }
+  .step-n { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--ink); color: #fff; font-size: 12.5px; font-weight: 600; margin-top: 24px; }
+  .step-ui { height: 176px; border-radius: 12px; background: var(--bg-subtle); border: 1px solid var(--border); padding: 18px; display: flex; flex-direction: column; justify-content: center; gap: 10px; font-size: 12.5px; }
+  .ui-seg { display: flex; padding: 3px; gap: 2px; background: var(--bg-muted); border: 1px solid var(--border); border-radius: 8px; }
+  .ui-seg span { flex: auto; text-align: center; padding: 5px 7px; border-radius: 6px; color: var(--muted); font-weight: 500; font-size: 11.5px; white-space: nowrap; }
+  .ui-seg .on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); }
+  .ui-plan { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: var(--surface); border: 1.5px solid var(--brand); border-radius: 10px; box-shadow: 0 0 0 3px rgba(10,123,94,.1); }
+  .ui-plan b { display: block; font-size: 14px; font-weight: 600; }
+  .ui-plan small { color: var(--muted); font-size: 11.5px; }
+  .ui-plan .num { text-align: right; }
+  .ui-plan .num b { display: inline; font-size: 18px; letter-spacing: -0.02em; }
+  .ui-row { display: flex; justify-content: space-between; padding: 0 2px; color: var(--ink-2); }
+  .ui-row.total { border-top: 1px solid var(--border); padding-top: 10px; font-weight: 600; color: var(--ink); }
+  .ui-pay { display: flex; align-items: center; justify-content: center; gap: 6px; height: 34px; border-radius: 7px; background: var(--brand); color: #fff; font-weight: 500; margin-top: 4px; }
+  .ui-course { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+  .ui-course b { display: block; font-weight: 500; font-size: 13px; }
+  .ui-course small { color: var(--muted); font-size: 11.5px; }
+  .ui-thumb { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; background: #e8eef9; color: #2a4c9b; flex: none; }
+  .ui-open { margin-left: auto; width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; background: var(--brand-50); color: var(--brand-ink); }
+
+  /* ------------------------------------------------ plans */
+  .plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .plan { padding: 28px; display: flex; flex-direction: column; gap: 10px; border-radius: var(--r-xl); }
+  .plan-featured { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand), var(--shadow-sm); }
+  .plan-featured:hover { border-color: var(--brand); }
+  .plan-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .plan-top h3 { font-size: 18px; }
+  .plan-tagline { min-height: 2lh; }
+  .plan-price { display: flex; align-items: baseline; gap: 6px; margin-top: 10px; }
+  .plan-price b { font-size: 40px; font-weight: 600; letter-spacing: -0.04em; line-height: 1; color: var(--ink); }
+  .plan-price .from, .plan-price .per { color: var(--muted); font-size: 14px; }
+  .plan-list { list-style: none; margin: 14px 0 6px; padding: 16px 0 0; border-top: 1px solid var(--border); display: grid; gap: 10px; }
+  .plan-list li { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--ink-2); }
+  .plan-list :global(svg) { color: var(--brand); flex: none; margin-top: 3px; }
+  .plan-cta { margin-top: auto; padding-top: 10px; display: inline-flex; gap: 6px; align-items: center; color: var(--brand); font-weight: 500; font-size: 14px; }
+  .plan-cta :global(.arrow) { transition: transform .15s var(--ease); }
+  .plan:hover .plan-cta :global(.arrow) { transform: translateX(2px); }
+
+  /* ------------------------------------------------ faq */
+  .faq-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 6vw, 96px); align-items: start; }
+  .faq-intro { display: grid; gap: 14px; position: sticky; top: calc(var(--header-h) + 32px); }
+  .faq-list { border-top: 1px solid var(--border); }
+  .faq-list details { border-bottom: 1px solid var(--border); }
+  .faq-list summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 20px 0; font-weight: 500; font-size: 16px; color: var(--ink); }
+  .faq-list summary::-webkit-details-marker { display: none; }
+  .faq-list summary:hover { color: var(--brand-ink); }
+  .faq-list :global(.chev) { flex: none; color: var(--muted); transition: transform .2s var(--ease); }
+  .faq-list details[open] :global(.chev) { transform: rotate(180deg); }
+  .faq-list details p { padding: 0 40px 22px 0; color: var(--ink-2); font-size: 15px; max-width: 62ch; }
+
+  /* ------------------------------------------------ close */
+  .close { background: var(--night); color: #fff; padding: clamp(72px, 9vw, 112px) 0; }
+  .close-inner { display: flex; align-items: center; justify-content: space-between; gap: 32px; flex-wrap: wrap; }
+  .close h2 { color: #fff; font-size: clamp(28px, 3.4vw, 40px); letter-spacing: -0.03em; }
+  .close p { color: var(--night-muted); margin-top: 12px; max-width: 520px; font-size: 16px; }
+  .close-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn-on-dark { background: transparent; color: #fff; border-color: var(--night-border); box-shadow: none; }
+  .btn-on-dark:hover { background: var(--night-2); color: #fff; border-color: #3a4641; }
+
+  /* ------------------------------------------------ responsive */
+  @media (max-width: 1024px) {
+    .hero-copy { grid-template-columns: 1fr; }
+    .hero h1 { max-width: 16ch; }
+    .hero .lead { max-width: 600px; }
+    .feat, .feat-wide { grid-column: span 6; }
+    .feat-photo { height: 240px; }
+    .mini-feats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .steps, .plans { grid-template-columns: 1fr; max-width: 560px; }
+    .step-ui { height: auto; min-height: 150px; }
+  }
+  @media (max-width: 820px) {
+    .faq-grid { grid-template-columns: 1fr; }
+    .faq-intro { position: static; }
+  }
+  @media (max-width: 720px) {
+    .bento { grid-template-columns: 1fr; }
+    .feat, .feat-wide { grid-column: auto; }
+    .feat-photo { height: auto; aspect-ratio: 4 / 3; }
+    .feat-body { padding: 20px 20px 24px; }
+    .mini-feats { grid-template-columns: 1fr; gap: 24px; }
+    .steps, .plans { max-width: none; }
+  }
+  @media (max-width: 560px) {
+    .hero-actions .btn, .close-actions .btn { width: 100%; }
+    .hero .lead { font-size: 16.5px; }
+    .hero-pill { font-size: 12px; }
+    .close-actions { width: 100%; }
+  }
+</style>

@@ -1,10 +1,36 @@
 export type Tier = "t1" | "t2" | "t3";
 export type Billing = "monthly" | "yearly" | "installment" | "lifetime";
 
-export const TIERS: Record<Tier, { name: string; rank: number; perks: string[] }> = {
-  t1: { name: "T1 Starter", rank: 1, perks: ["Starter library", "Community access"] },
-  t2: { name: "T2 Pro", rank: 2, perks: ["Everything in T1", "Pro library", "Monthly Q&A"] },
-  t3: { name: "T3 Elite", rank: 3, perks: ["Everything in T2", "Elite library", "1:1 call"] },
+export interface TierInfo {
+  name: string;
+  rank: number;
+  /** Short perks list (members area). */
+  perks: string[];
+  /** One line under the plan name on pricing cards. */
+  tagline: string;
+  /** Full feature list for pricing cards (first entry may be "Everything in X"). */
+  features: string[];
+}
+
+export const TIERS: Record<Tier, TierInfo> = {
+  t1: {
+    name: "Starter", rank: 1,
+    perks: ["Starter library", "Community access"],
+    tagline: "The core library and the member community.",
+    features: ["Starter library: courses and templates", "Member community and forums", "New lessons every month", "Cancel any time"],
+  },
+  t2: {
+    name: "Pro", rank: 2,
+    perks: ["Everything in Starter", "Pro library", "Monthly Q&A"],
+    tagline: "The full course library plus a live Q&A each month.",
+    features: ["Everything in Starter", "Pro library: advanced courses and toolkits", "Monthly live Q&A with recordings", "Downloadable project files"],
+  },
+  t3: {
+    name: "Elite", rank: 3,
+    perks: ["Everything in Pro", "Elite library", "1:1 call"],
+    tagline: "Everything we publish, and time with an expert.",
+    features: ["Everything in Pro", "Elite library: masterclasses and case files", "A 1:1 call with an expert", "Early access to new courses"],
+  },
 };
 
 export const BILLINGS: Record<Billing, { label: string; rank: number }> = {

@@ -1,0 +1,14 @@
+---
+/** MemberHub logo: the keyhole "m" mark, optionally with the wordmark. Same artwork as /brand/mark.svg. */
+interface Props { href?: string | null; wordmark?: boolean; size?: number; class?: string; tone?: "dark" | "light" }
+const { href = "/", wordmark = true, size = 28, class: cls = "", tone = "dark" } = Astro.props;
+const Tag = href ? "a" : "span";
+---
+<Tag class:list={["brand", cls]} href={href ?? undefined} aria-label={href ? "MemberHub home" : undefined} style={tone === "light" ? "color:#fff" : undefined}>
+  <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+    <rect width="32" height="32" rx="8" fill="#0A7B5E" />
+    <path d="M9 22v-8.5a3.5 3.5 0 0 1 7 0v3m0-3a3.5 3.5 0 0 1 7 0V22" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+    <circle cx="16" cy="21.6" r="1.7" fill="#fff" />
+  </svg>
+  {wordmark && <span>MemberHub</span>}
+</Tag>

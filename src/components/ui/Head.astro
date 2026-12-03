@@ -1,0 +1,29 @@
+---
+/** Shared <head> contents: fonts, icons, meta, analytics. Used by every layout. */
+import "../../styles/global.css";
+import { env } from "cloudflare:workers";
+interface Props { title?: string; description?: string }
+const { title, description = "MemberHub: a members-only library of courses, templates and live sessions. Plans from $9 a month." } = Astro.props;
+const siteName = env.SITE_NAME || "MemberHub";
+---
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>{title ? `${title} · ${siteName}` : siteName}</title>
+<meta name="description" content={description} />
+<meta name="theme-color" content="#ffffff" />
+<meta property="og:title" content={title ?? siteName} />
+<meta property="og:description" content={description} />
+<meta property="og:image" content={new URL("/brand/icon-512.png", Astro.url).href} />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=JetBrains+Mono:wght@400;500&display=swap" />
+<!-- Google Tag Manager -->
+<script is:inline async src="https://www.googletagmanager.com/gtm.js?id=GTM-NTWPTQMD"></script>
+<script is:inline>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+</script>

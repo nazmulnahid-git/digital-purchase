@@ -1,0 +1,25 @@
+---
+/** Centered single-card layout for log in / sign up. */
+import Head from "../components/ui/Head.astro";
+import Logo from "../components/ui/Logo.astro";
+import TestBar from "../components/ui/TestBar.astro";
+interface Props { title: string }
+const { title } = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+  <head><Head title={title} /></head>
+  <body>
+    <div class="auth">
+      <TestBar />
+      <div class="auth-top">
+        <Logo />
+        <slot name="top" />
+      </div>
+      <main class="auth-main" id="main">
+        <div class="auth-card"><slot /></div>
+      </main>
+      <div class="auth-foot">Payments and cards are handled by Stripe. We never see your card number.</div>
+    </div>
+  </body>
+</html>

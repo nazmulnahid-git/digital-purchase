@@ -94,3 +94,11 @@ Payment code goes through the `PaymentGateway` interface ([src/lib/gateways/type
 4. Point the provider's webhooks at `/api/webhooks/paddle`, and set `PAYMENT_GATEWAY=paddle` to use it for new purchases.
 
 Existing subscriptions keep using the gateway they were bought with.
+
+## Design system and brand
+
+- **Styles:** one stylesheet, [src/styles/global.css](src/styles/global.css) (tokens, buttons, cards, badges, forms, tables, app shell). Pages add scoped `<style>` blocks only for page-specific layout.
+- **Layouts:** `Layout` (marketing), `AppLayout` (account, library, admin sidebar shell), `AuthLayout` (log in / sign up), `CheckoutLayout` (focused checkout).
+- **Brand:** the logo mark is [public/brand/mark.svg](public/brand/mark.svg) (also `public/favicon.svg`), with a wordmark version in `public/brand/logo.svg`. PNG icons (`icon-512.png`, `apple-touch-icon.png`, `favicon-48.png`) are rendered from the SVG with sharp. The in-page version is `src/components/ui/Logo.astro`.
+- **Stripe:** hosted and embedded checkout get `branding_settings` (MemberHub name, emerald button, Inter, rounded). The icon is sent only from a public https origin. Elements and the inline form get the same colours and font through Stripe.js appearance.
+- **Photos:** the landing photographs in `public/images/` are AI-generated stand-ins.

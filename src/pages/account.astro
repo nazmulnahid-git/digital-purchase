@@ -1,10 +1,11 @@
 ---
 import { env } from "cloudflare:workers";
-import Layout from "../layouts/Layout.astro";
+import AppLayout from "../layouts/AppLayout.astro";
 import Pricing from "../components/Pricing.astro";
+import Icon from "../components/ui/Icon.astro";
 import { gatewayFor } from "../lib/gateways";
-import { hasAccess, type Order, type SubStatus } from "../lib/ledger";
-import { isRecurring, money, planName } from "../lib/plans";
+import { hasAccess, type Order, type OrderType, type SubStatus } from "../lib/ledger";
+import { BILLINGS, TIERS, isRecurring, money, planName } from "../lib/plans";
 
 const { user, sub } = Astro.locals;
 if (!user) return Astro.redirect("/login?next=/account");
@@ -16,13 +17,24 @@ const active = hasAccess(sub);
 const gw = sub ? gatewayFor(sub) : null;
 const fmt = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }) + " UTC" : "never";
+const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" });
+const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { timeStyle: "short", timeZone: "UTC" }) + " UTC";
 
-const STATUS: Record<SubStatus, { label: string; bad?: boolean }> = {
-  active: { label: "active" },
-  canceled: { label: "canceling at period end" },
-  past_due: { label: "past due", bad: true },
-  ended: { label: "ended", bad: true },
-  refunded: { label: "refunded", bad: true },
+const STATUS: Record<SubStatus, { label: string; cls: string }> = {
+  active: { label: "Active", cls: "badge-brand" },
+  canceled: { label: "Cancels at period end", cls: "badge-warn" },
+  past_due: { label: "Past due", cls: "badge-danger" },
+  ended: { label: "Ended", cls: "badge-danger" },
+  refunded: { label: "Refunded", cls: "badge-danger" },
+};
+
+const ORDER_TYPE: Record<OrderType, { label: string; cls: string }> = {
+  new: { label: "Purchase", cls: "badge-brand" },
+  renewal: { label: "Renewal", cls: "" },
+  installment: { label: "Installment", cls: "badge-info" },
+  upgrade: { label: "Upgrade", cls: "badge-brand" },
+  downgrade: { label: "Downgrade", cls: "badge-warn" },
+  refund: { label: "Refund", cls: "badge-danger" },
 };
 
 function periodText() {
@@ -40,66 +52,150 @@ const canCancel = active && sub.status === "active" && isRecurring(sub.billing) 
 const canResume = active && sub.status === "canceled";
 const canAdvance = active && !!sub.external_id && sub.period_end !== null && !!gw?.isTestMode() && !!gw?.advanceTime;
 const canPortal = !!gw?.portalUrl;
+const hasActions = canAdvance || canCancel || canResume || canPortal;
+const steps = sub ? Array.from({ length: sub.installments_total }, (_, i) => i < sub.installments_paid) : [];
 ---
-<Layout title="Account">
-  <h1>Your account</h1>
-
-  <div class="card">
-    <h2 style="margin-top:0">Membership</h2>
-    {!sub ? (
-      <p>No membership yet. <a href="/#pricing">Choose a plan</a>.</p>
-    ) : (
-      <>
-        <p>
-          <strong>{planName(sub.tier, sub.billing)}</strong> —
-          <span class="tag" style={STATUS[sub.status].bad ? "background:#fde2e0;color:#c0392b" : ""}>{STATUS[sub.status].label}</span>
-          <span class="muted"> via {gw?.label ?? sub.gateway}</span>
-        </p>
-        {sub.billing === "installment" && <p>Installments paid: {sub.installments_paid} of {sub.installments_total}</p>}
-        <p class="muted">{periodText()}</p>
-
-        <form method="post" action="/actions/subscription" style="display:flex;gap:8px;flex-wrap:wrap">
-          {canAdvance && (
-            <button name="op" value="advance" title="Moves the Stripe test clock past the next billing date so a real renewal is charged">
-              Advance test clock to next renewal
-            </button>
-          )}
-          {canCancel && <button class="danger" name="op" value="cancel">Cancel at period end</button>}
-          {canResume && <button name="op" value="resume">Resume plan</button>}
-          {canPortal && <button class="secondary" name="op" value="portal">Billing portal</button>}
-        </form>
-      </>
-    )}
+<AppLayout title="Billing and plan" section="account">
+  <div class="page-head">
+    <div>
+      <h1>Billing and plan</h1>
+      <p>Your membership, payment options and every charge on this account.</p>
+    </div>
   </div>
 
-  <h2>{active ? "Change plan" : "Buy a plan"}</h2>
-  <p class="muted">
-    Monthly ↔ yearly and tier changes on recurring plans are prorated by the payment provider.
-    Moving to Lifetime or installments credits the unused value of your current plan.
+  {!sub ? (
+    <div class="card">
+      <div class="empty">
+        <span class="empty-icon"><Icon name="card" size={20} /></span>
+        <h3>No membership yet</h3>
+        <p>Pick a plan to unlock the library. Monthly, yearly and lifetime options are available.</p>
+        <a class="btn btn-primary" href="/pricing" style="margin-top:18px">See plans <span class="arrow">→</span></a>
+      </div>
+    </div>
+  ) : (
+    <section class="card" aria-labelledby="plan-title">
+      <div class="card-body plan">
+        <div class="plan-main">
+          <div class="plan-label">Current plan</div>
+          <div class="row" style="--gap:10px">
+            <h2 id="plan-title" class="plan-name">{TIERS[sub.tier].name}</h2>
+            <span class:list={["badge badge-dot", STATUS[sub.status].cls]}>{STATUS[sub.status].label}</span>
+          </div>
+          <p class="muted small">{periodText()}</p>
+        </div>
+        <dl class="plan-facts">
+          <div><dt>Billing</dt><dd>{BILLINGS[sub.billing].label}</dd></div>
+          <div><dt>Paid via</dt><dd>{gw?.label ?? sub.gateway}</dd></div>
+        </dl>
+      </div>
+
+      {sub.billing === "installment" && (
+        <div class="card-body installments">
+          <div class="row between small">
+            <span class="strong">Installments</span>
+            <span class="muted num">{sub.installments_paid} of {sub.installments_total} paid</span>
+          </div>
+          <ol class="steps" aria-label={`${sub.installments_paid} of ${sub.installments_total} installments paid`}>
+            {steps.map((done, i) => (
+              <li class:list={["step", { done }]}>
+                <span class="bar" />
+                <span class="xs muted">Payment {i + 1}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+
+      {hasActions && (
+        <form class="card-footer" method="post" action="/actions/subscription">
+          {canPortal && <button class="btn btn-sm" name="op" value="portal"><Icon name="external" size={14} />Billing portal</button>}
+          {canResume && <button class="btn btn-primary btn-sm" name="op" value="resume">Resume plan</button>}
+          {canCancel && <button class="btn btn-danger btn-sm" name="op" value="cancel">Cancel at period end</button>}
+          {canAdvance && (
+            <span class="test-tool">
+              <span class="badge badge-warn">Test mode</span>
+              <button class="btn btn-ghost btn-sm" name="op" value="advance"
+                title="Moves the Stripe test clock past the next billing date so a real renewal is charged">
+                <Icon name="clock" size={14} />Advance to next renewal
+              </button>
+            </span>
+          )}
+        </form>
+      )}
+    </section>
+  )}
+
+  <h2 class="section-title">{active ? "Change plan" : "Choose a plan"}</h2>
+  <p class="muted small note">
+    Monthly and yearly changes are prorated by the payment provider. Moving to Lifetime or installments credits the unused value of your current plan.
   </p>
   <Pricing />
 
-  <h2>Order history</h2>
-  {orders.length === 0 ? <p class="muted">No orders yet.</p> : (
-    <table>
-      <tr><th>#</th><th>Date</th><th>Type</th><th>Plan</th><th>Amount</th><th>Gateway</th></tr>
-      {orders.map((o) => (
-        <tr>
-          <td>{o.id}</td>
-          <td>{fmt(o.created_at)}</td>
-          <td>
-            {o.type}
-            {o.related_order_id && <span class="muted"><br />for order #{o.related_order_id}</span>}
-            {o.refunded_cents > 0 && <span class="muted"><br />{o.refunded_cents >= o.amount_cents ? "fully" : money(o.refunded_cents)} refunded</span>}
-          </td>
-          <td>{planName(o.tier, o.billing)}{o.from_tier && <span class="muted"><br />from {planName(o.from_tier, o.from_billing!)}</span>}</td>
-          <td>
-            {money(o.amount_cents)}
-            {o.credit_cents > 0 && <span class="muted"><br />({money(o.gross_cents)} − {money(o.credit_cents)} credit)</span>}
-          </td>
-          <td class="muted">{o.gateway}<br /><code>{o.external_id}</code></td>
-        </tr>
-      ))}
-    </table>
-  )}
-</Layout>
+  <h2 class="section-title">Order history</h2>
+  <div class="card">
+    {orders.length === 0 ? (
+      <div class="empty">
+        <span class="empty-icon"><Icon name="receipt" size={20} /></span>
+        <h3>No orders yet</h3>
+        <p>Purchases, renewals and refunds will appear here.</p>
+      </div>
+    ) : (
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>Date</th><th>Order</th><th>Type</th><th>Plan</th><th class="right">Amount</th><th>Reference</th></tr>
+          </thead>
+          <tbody>
+            {orders.map((o) => (
+              <tr>
+                <td class="nowrap"><span class="strong">{fmtDate(o.created_at)}</span><br /><span class="xs faint">{fmtTime(o.created_at)}</span></td>
+                <td class="num nowrap">
+                  #{o.id}
+                  {o.related_order_id && <><br /><span class="xs faint">for #{o.related_order_id}</span></>}
+                </td>
+                <td><span class:list={["badge", ORDER_TYPE[o.type]?.cls]}>{ORDER_TYPE[o.type]?.label ?? o.type}</span></td>
+                <td>
+                  <span class="strong">{planName(o.tier, o.billing)}</span>
+                  {o.from_tier && <><br /><span class="xs muted">from {planName(o.from_tier, o.from_billing!)}</span></>}
+                </td>
+                <td class="right num nowrap">
+                  <span class="strong">{money(o.amount_cents)}</span>
+                  {o.credit_cents > 0 && <><br /><span class="xs muted">{money(o.gross_cents)} − {money(o.credit_cents)} credit</span></>}
+                  {o.refunded_cents > 0 && (
+                    <><br /><span class="badge badge-danger" style="margin-top:4px">
+                      {o.refunded_cents >= o.amount_cents ? "Refunded" : `${money(o.refunded_cents)} refunded`}
+                    </span></>
+                  )}
+                </td>
+                <td><span class="xs muted">{o.gateway}</span><br /><code>{o.external_id}</code></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </div>
+</AppLayout>
+
+<style>
+  .plan { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+  .plan-main { display: grid; gap: 8px; }
+  .plan-label { font-size: 12px; font-weight: 500; color: var(--muted); }
+  .plan-name { font-size: 24px; letter-spacing: -0.025em; }
+  .plan-facts { display: flex; gap: 32px; margin: 0; }
+  .plan-facts dt { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .plan-facts dd { margin: 0; font-size: 14px; font-weight: 500; }
+  .installments { border-top: 1px solid var(--border); padding-top: 18px; display: grid; gap: 12px; }
+  .strong { color: var(--ink); font-weight: 500; }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 8px; }
+  .step { display: grid; gap: 6px; }
+  .step .bar { height: 6px; border-radius: 999px; background: var(--bg-muted); border: 1px solid var(--border); }
+  .step.done .bar { background: var(--brand); border-color: var(--brand); }
+  .test-tool { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+  .note { margin: -4px 0 16px; }
+  .empty-icon { width: 40px; height: 40px; margin: 0 auto 14px; display: grid; place-items: center; border-radius: 10px; background: var(--bg-subtle); border: 1px solid var(--border); color: var(--muted); }
+  .empty p { max-width: 380px; margin-inline: auto; font-size: 14px; }
+  .nowrap { white-space: nowrap; }
+  .card > .table-wrap { border-radius: inherit; }
+  @media (max-width: 640px) { .test-tool { margin-left: 0; } }
+</style>

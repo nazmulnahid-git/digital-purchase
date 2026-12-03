@@ -1,0 +1,11 @@
+---
+/** Renders ?msg= flash messages (set by redirects in actions/middleware). */
+import Icon from "./Icon.astro";
+const msg = Astro.url.searchParams.get("msg");
+---
+{msg && (
+  <div class="alert alert-info flash" role="status">
+    <Icon name="info" />
+    <span>{msg}</span>
+  </div>
+)}

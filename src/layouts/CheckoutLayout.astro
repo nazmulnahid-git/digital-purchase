@@ -1,0 +1,60 @@
+---
+/** Focused checkout chrome: no main nav, just the logo, a security note and the page. */
+import Head from "../components/ui/Head.astro";
+import Logo from "../components/ui/Logo.astro";
+import Icon from "../components/ui/Icon.astro";
+import TestBar from "../components/ui/TestBar.astro";
+import Flash from "../components/ui/Flash.astro";
+
+interface Props { title?: string }
+const { title } = Astro.props;
+const { user } = Astro.locals;
+---
+<!doctype html>
+<html lang="en">
+  <head><Head title={title} /></head>
+  <body class="co-body">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <TestBar />
+    <header class="co-top">
+      <div class="container co-top-inner">
+        <Logo />
+        <div class="co-secure">
+          <Icon name="lock" size={14} />
+          <span>Secure checkout</span>
+          <span class="co-dot" aria-hidden="true">·</span>
+          <span class="co-powered">Powered by <strong>Stripe</strong></span>
+        </div>
+      </div>
+    </header>
+    <main id="main" class="co-main">
+      <div class="container">
+        <Flash />
+        <slot />
+      </div>
+    </main>
+    <footer class="co-foot">
+      <div class="container co-foot-inner">
+        <span>{user ? <>Signed in as {user.email}</> : "MemberHub"}</span>
+        <span>Card details go straight to Stripe and never touch our servers.</span>
+      </div>
+    </footer>
+  </body>
+</html>
+
+<style>
+  .co-body { background: var(--bg-subtle); min-height: 100vh; display: flex; flex-direction: column; }
+  .co-top { background: var(--surface); border-bottom: 1px solid var(--border); }
+  .co-top-inner { height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .co-secure { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .co-secure :global(svg) { color: var(--brand); }
+  .co-secure strong { color: var(--ink-2); font-weight: 600; }
+  .co-dot { color: var(--faint); }
+  .co-main { flex: 1; padding: 40px 0 64px; }
+  .co-foot { border-top: 1px solid var(--border); padding: 18px 0; font-size: 12.5px; color: var(--muted); }
+  .co-foot-inner { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  @media (max-width: 560px) {
+    .co-powered, .co-dot { display: none; }
+    .co-main { padding-top: 24px; }
+  }
+</style>

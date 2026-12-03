@@ -1,9 +1,10 @@
 ---
 import { env } from "cloudflare:workers";
-import Layout from "../layouts/Layout.astro";
+import AppLayout from "../layouts/AppLayout.astro";
+import Icon from "../components/ui/Icon.astro";
 import { sha256 } from "../lib/auth";
 import { defaultGateway, gatewayFor, GatewayError } from "../lib/gateways";
-import type { Order, Subscription } from "../lib/ledger";
+import type { Order, OrderType, SubStatus, Subscription } from "../lib/ledger";
 import { money, planName } from "../lib/plans";
 
 const COOKIE = "admin";
@@ -60,79 +61,189 @@ const [users, subs, orders] = authed
     ])
   : [[], [], []];
 
+// --- view helpers (derived from the queried rows only) -----------------
+const stamp = (iso: string) => iso.slice(0, 16).replace("T", " ");
+const gross = orders.reduce((n, o) => n + (o.amount_cents > 0 ? o.amount_cents : 0), 0);
+const refunded = orders.reduce((n, o) => n + o.refunded_cents, 0);
+const activeSubs = subs.filter((s) => s.status === "active" || s.status === "canceled" || s.status === "past_due").length;
+const stats = [
+  { label: "Orders", value: String(orders.length), icon: "receipt" as const },
+  { label: "Gross charged", value: money(gross), icon: "card" as const },
+  { label: "Refunded", value: money(refunded), icon: "refresh" as const },
+  { label: "Active memberships", value: String(activeSubs), icon: "users" as const },
+];
+const SUB_BADGE: Record<SubStatus, string> = {
+  active: "badge-brand", canceled: "badge-warn", past_due: "badge-danger", ended: "", refunded: "badge-danger",
+};
+const ORDER_BADGE: Record<OrderType, string> = {
+  new: "badge-brand", renewal: "", installment: "badge-info", upgrade: "badge-brand", downgrade: "badge-warn", refund: "badge-danger",
+};
+const isError = message !== "" && !message.startsWith("Refund requested");
 ---
-<Layout title="Admin">
-  <h1>Admin</h1>
+<AppLayout title="Admin" section="admin">
   {!adminKey ? (
-    <p>Set the <code>ADMIN_KEY</code> secret to enable this page.</p>
+    <div class="gate">
+      <div class="card card-pad stack" style="--gap:12px">
+        <span class="gate-icon"><Icon name="key" size={18} /></span>
+        <h1 class="gate-title">Admin is turned off</h1>
+        <p class="muted small">Set the <code>ADMIN_KEY</code> secret to enable this page.</p>
+      </div>
+    </div>
   ) : !authed ? (
-    <form class="stack" method="get">
-      <label>Admin key <input name="key" type="password" required /></label>
-      <button>Enter</button>
-    </form>
+    <div class="gate">
+      <form class="card card-pad stack" method="get" style="--gap:18px">
+        <span class="gate-icon"><Icon name="lock" size={18} /></span>
+        <div>
+          <h1 class="gate-title">Admin sign-in</h1>
+          <p class="muted small">Enter the admin key to see orders, memberships and users.</p>
+        </div>
+        <div class="field">
+          <label class="label" for="admin-key">Admin key</label>
+          <input class="input" id="admin-key" name="key" type="password" required autocomplete="current-password" />
+        </div>
+        <button class="btn btn-primary btn-block">Open dashboard</button>
+      </form>
+    </div>
   ) : (
     <>
-      {message && <div class="msg">{message}</div>}
-
-      <div class="card">
-        <h2 style="margin-top:0">Config</h2>
-        <table>
-          <tr><td>Default gateway</td><td>{gw.label} ({gw.id})</td></tr>
-          <tr><td>Configured</td><td>{gw.isConfigured() ? "yes" : "no"}</td></tr>
-          <tr><td>Test mode</td><td>{gw.isTestMode() ? "yes" : "no"}</td></tr>
-          <tr><td>Gateway webhook endpoint</td><td><code>{Astro.url.origin}/api/webhooks/{gw.id}</code></td></tr>
-        </table>
+      <div class="page-head">
+        <div>
+          <h1>Dashboard</h1>
+          <p>Latest 50 orders, memberships and users from the database.</p>
+        </div>
+        <div class="row" style="--gap:8px">
+          <span class:list={["badge badge-dot", gw.isConfigured() ? "badge-brand" : "badge-danger"]}>{gw.label} {gw.isConfigured() ? "connected" : "not configured"}</span>
+          {gw.isTestMode() && <span class="badge badge-warn">Test mode</span>}
+        </div>
       </div>
 
-      <h2>Orders</h2>
-      <table>
-        <tr><th>#</th><th>Date</th><th>User</th><th>Type</th><th>Plan</th><th>Amount</th><th>Gateway id</th><th></th></tr>
-        {orders.map((o) => (
-          <tr>
-            <td>{o.id}</td>
-            <td>{o.created_at.slice(0, 19).replace("T", " ")}</td>
-            <td>{o.email}</td>
-            <td>{o.type}{o.related_order_id && <span class="muted"> (#{o.related_order_id})</span>}</td>
-            <td>{planName(o.tier, o.billing)}</td>
-            <td>
-              {money(o.amount_cents)}
-              {o.refunded_cents > 0 && <span class="muted"><br />refunded {money(o.refunded_cents)}</span>}
-            </td>
-            <td class="muted"><code>{o.external_id}</code></td>
-            <td>
-              {o.type !== "refund" && o.amount_cents > 0 && o.refunded_cents < o.amount_cents && (
-                <form method="post">
-                  <input type="hidden" name="order_id" value={o.id} />
-                  <button class="danger" name="op" value="refund">Refund</button>
-                </form>
-              )}
-            </td>
-          </tr>
-        ))}
-      </table>
+      {message && (
+        <div class:list={["alert", isError ? "alert-danger" : "alert-success"]} role="status" style="margin-bottom:20px">
+          <Icon name={isError ? "alert" : "info"} />
+          <span>{message}</span>
+        </div>
+      )}
 
-      <h2>Subscriptions</h2>
-      <table>
-        <tr><th>User</th><th>Plan</th><th>Status</th><th>Period end</th><th>Installments</th><th>Gateway id</th></tr>
-        {subs.map((s) => (
-          <tr>
-            <td>{s.email}</td>
-            <td>{planName(s.tier, s.billing)}</td>
-            <td>{s.status}</td>
-            <td>{s.period_end ?? "never"}</td>
-            <td>{s.billing === "installment" ? `${s.installments_paid}/${s.installments_total}` : "—"}</td>
-            <td class="muted"><code>{s.external_id ?? "—"}</code></td>
-          </tr>
+      <div class="kpis">
+        {stats.map((s) => (
+          <div class="card kpi">
+            <div class="row between"><span class="muted small">{s.label}</span><Icon name={s.icon} class="kpi-icon" /></div>
+            <div class="kpi-value num">{s.value}</div>
+          </div>
         ))}
-      </table>
+      </div>
 
-      <h2>Users</h2>
-      <table>
-        <tr><th>#</th><th>Email</th><th>Joined</th></tr>
-        {users.map((u) => (
-          <tr><td>{u.id}</td><td>{u.email}</td><td>{u.created_at.slice(0, 19).replace("T", " ")}</td></tr>
-        ))}
-      </table>
+      <h2 class="section-title">Configuration</h2>
+      <div class="card config">
+        <dl class="kv">
+          <dt>Default gateway</dt><dd>{gw.label} <span class="muted">({gw.id})</span></dd>
+          <dt>Configured</dt><dd>{gw.isConfigured() ? <span class="badge badge-brand">Yes</span> : <span class="badge badge-danger">No</span>}</dd>
+          <dt>Test mode</dt><dd>{gw.isTestMode() ? <span class="badge badge-warn">On</span> : <span class="badge">Off</span>}</dd>
+          <dt>Webhook endpoint</dt><dd><code>{Astro.url.origin}/api/webhooks/{gw.id}</code></dd>
+        </dl>
+      </div>
+
+      <h2 class="section-title">Orders <span class="count">{orders.length}</span></h2>
+      <div class="card">
+        {orders.length === 0 ? <div class="empty"><h3>No orders yet</h3><p>Completed checkouts appear here once the webhook arrives.</p></div> : (
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Order</th><th>Date (UTC)</th><th>Customer</th><th>Type</th><th>Plan</th><th class="right">Amount</th><th>Gateway id</th><th><span class="sr-only">Actions</span></th></tr></thead>
+              <tbody>
+                {orders.map((o) => (
+                  <tr>
+                    <td class="num strong">#{o.id}</td>
+                    <td class="num nowrap">{stamp(o.created_at)}</td>
+                    <td class="strong nowrap">{o.email}</td>
+                    <td class="nowrap">
+                      <span class:list={["badge", ORDER_BADGE[o.type]]}>{o.type}</span>
+                      {o.related_order_id && <span class="xs faint"> #{o.related_order_id}</span>}
+                    </td>
+                    <td>{planName(o.tier, o.billing)}</td>
+                    <td class="right num nowrap">
+                      <span class="strong">{money(o.amount_cents)}</span>
+                      {o.refunded_cents > 0 && <><br /><span class="xs" style="color:var(--danger)">−{money(o.refunded_cents)} refunded</span></>}
+                    </td>
+                    <td><code>{o.external_id}</code></td>
+                    <td class="right">
+                      {o.type !== "refund" && o.amount_cents > 0 && o.refunded_cents < o.amount_cents && (
+                        <form method="post">
+                          <input type="hidden" name="order_id" value={o.id} />
+                          <button class="btn btn-sm btn-danger" name="op" value="refund">Refund</button>
+                        </form>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <h2 class="section-title">Memberships <span class="count">{subs.length}</span></h2>
+      <div class="card">
+        {subs.length === 0 ? <div class="empty"><h3>No memberships yet</h3></div> : (
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Customer</th><th>Plan</th><th>Status</th><th>Period end</th><th>Installments</th><th>Gateway id</th></tr></thead>
+              <tbody>
+                {subs.map((s) => (
+                  <tr>
+                    <td class="strong nowrap">{s.email}</td>
+                    <td>{planName(s.tier, s.billing)}</td>
+                    <td><span class:list={["badge badge-dot", SUB_BADGE[s.status]]}>{s.status.replace("_", " ")}</span></td>
+                    <td class="num nowrap">{s.period_end ? stamp(s.period_end) : "Never"}</td>
+                    <td class="num">{s.billing === "installment" ? `${s.installments_paid} / ${s.installments_total}` : "—"}</td>
+                    <td><code>{s.external_id ?? "—"}</code></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <h2 class="section-title">Users <span class="count">{users.length}</span></h2>
+      <div class="card">
+        {users.length === 0 ? <div class="empty"><h3>No users yet</h3></div> : (
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>User</th><th>Email</th><th>Joined (UTC)</th></tr></thead>
+              <tbody>
+                {users.map((u) => (
+                  <tr>
+                    <td class="num">#{u.id}</td>
+                    <td class="strong">
+                      <span class="row" style="--gap:10px;flex-wrap:nowrap"><span class="avatar" style="width:24px;height:24px;font-size:10px">{u.email.slice(0, 1).toUpperCase()}</span>{u.email}</span>
+                    </td>
+                    <td class="num nowrap">{stamp(u.created_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </>
   )}
-</Layout>
+</AppLayout>
+
+<style>
+  .gate { min-height: calc(100vh - 160px); display: grid; place-items: center; }
+  .gate > * { width: 100%; max-width: 400px; box-shadow: var(--shadow); }
+  .gate-icon { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; background: var(--bg-subtle); border: 1px solid var(--border); color: var(--ink-2); }
+  .gate-title { font-size: 20px; letter-spacing: -0.02em; margin-bottom: 4px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 480px) { .kpis { grid-template-columns: 1fr; } }
+  .kpi { padding: 18px 20px; display: grid; gap: 10px; }
+  .kpi :global(.kpi-icon) { color: var(--faint); }
+  .kpi-value { font-size: 26px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.1; }
+  .count { display: inline-block; margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--muted); background: var(--bg-muted); border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; vertical-align: 2px; }
+  .nowrap { white-space: nowrap; }
+  .config { padding: 4px 24px; }
+  .card > .table-wrap { border-radius: inherit; }
+  .strong { color: var(--ink); font-weight: 500; }
+  .empty p { font-size: 14px; }
+</style>

@@ -1,16 +1,55 @@
 ---
-import Layout from "../../layouts/Layout.astro";
+import AppLayout from "../../layouts/AppLayout.astro";
+import Icon, { type IconName } from "../../components/ui/Icon.astro";
 import { isTier, TIERS } from "../../lib/plans";
 
 const { tier } = Astro.params;
 if (!isTier(tier)) return Astro.redirect("/members");
 // Middleware has already redirected users whose tier is too low.
+const info = TIERS[tier];
+const perkIcon = (p: string): IconName =>
+  /community/i.test(p) ? "users" : /q&a/i.test(p) ? "video" : /call/i.test(p) ? "calendar" : /everything/i.test(p) ? "check" : "book";
 ---
-<Layout title={`${TIERS[tier].name} content`}>
-  <h1>{TIERS[tier].name} content</h1>
-  <div class="card">
-    <p>🔓 This is secret {TIERS[tier].name} material. If you can read this, the access check passed.</p>
-    <ul>{TIERS[tier].perks.map((p) => <li>{p}</li>)}</ul>
+<AppLayout title={`${info.name} library`} section="library">
+  <nav class="crumbs small" aria-label="Breadcrumb">
+    <a href="/members">Library</a>
+    <Icon name="chevronRight" size={14} />
+    <span aria-current="page">{info.name}</span>
+  </nav>
+
+  <div class="page-head">
+    <div>
+      <h1>{info.name} library</h1>
+      <p>{info.tagline}</p>
+    </div>
   </div>
-  <p><a href="/members">← Back</a></p>
-</Layout>
+
+  <div class="alert alert-success" role="status">
+    <Icon name="shield" />
+    <span><strong>Access confirmed.</strong> Your {info.name} membership passed the access check, so this collection is open to you.</span>
+  </div>
+
+  <h2 class="section-title">In this collection</h2>
+  <div class="perk-grid">
+    {info.perks.map((p) => (
+      <div class="card card-pad perk">
+        <span class="perk-icon"><Icon name={perkIcon(p)} size={18} /></span>
+        <h3>{p}</h3>
+      </div>
+    ))}
+  </div>
+
+  <a class="link-arrow back" href="/members"><Icon name="arrowLeft" size={15} class="arrow" />Back to library</a>
+</AppLayout>
+
+<style>
+  .crumbs { display: flex; align-items: center; gap: 6px; color: var(--muted); margin-bottom: 14px; }
+  .crumbs a { color: var(--muted); }
+  .crumbs a:hover { color: var(--ink); }
+  .crumbs [aria-current] { color: var(--ink); font-weight: 500; }
+  .perk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+  .perk { display: grid; gap: 14px; align-content: start; }
+  .perk h3 { font-size: 15px; }
+  .perk-icon { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 9px; background: var(--brand-50); border: 1px solid var(--brand-100); color: var(--brand); }
+  .back { margin-top: 32px; }
+</style>

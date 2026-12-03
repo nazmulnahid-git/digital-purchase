@@ -1,6 +1,7 @@
 ---
 import { env } from "cloudflare:workers";
-import Layout from "../layouts/Layout.astro";
+import AuthLayout from "../layouts/AuthLayout.astro";
+import Icon from "../components/ui/Icon.astro";
 import { createSession, safeNext, verifyPassword } from "../lib/auth";
 
 const next = safeNext(Astro.url.searchParams.get("next"));
@@ -19,13 +20,30 @@ if (Astro.request.method === "POST") {
   error = "Wrong email or password.";
 }
 ---
-<Layout title="Log in">
-  <h1>Log in</h1>
-  {error && <div class="msg">{error}</div>}
-  <form class="stack" method="post">
-    <label>Email <input name="email" type="email" required autocomplete="email" /></label>
-    <label>Password <input name="password" type="password" required autocomplete="current-password" /></label>
-    <button>Log in</button>
-    <p class="muted">No account? <a href={`/signup?next=${encodeURIComponent(next)}`}>Sign up</a></p>
-  </form>
-</Layout>
+<AuthLayout title="Log in">
+  <a slot="top" class="btn btn-ghost btn-sm" href="/pricing">See plans</a>
+  <div class="card">
+    <div class="stack" style="--gap:6px;margin-bottom:24px">
+      <h1>Log in to MemberHub</h1>
+      <p class="muted">Use the email you signed up with.</p>
+    </div>
+    {error && (
+      <div class="alert alert-danger" role="alert" style="margin-bottom:16px"><Icon name="alert" /><span>{error}</span></div>
+    )}
+    <form class="stack" method="post" style="--gap:16px">
+      <div class="field">
+        <label class="label" for="email">Email</label>
+        <input class="input" id="email" name="email" type="email" required autocomplete="email" autofocus />
+      </div>
+      <div class="field">
+        <label class="label" for="password">Password</label>
+        <input class="input" id="password" name="password" type="password" required autocomplete="current-password" />
+        
+      </div>
+      <button class="btn btn-primary btn-lg btn-block" style="margin-top:4px">Log in</button>
+    </form>
+  </div>
+  <p class="muted small" style="text-align:center;margin-top:20px">
+    No account yet? <a href={`/signup?next=${encodeURIComponent(next)}`} style="font-weight:500">Create one</a>
+  </p>
+</AuthLayout>

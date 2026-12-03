@@ -5,46 +5,103 @@
  *   elements -> ui_mode elements       (stripe.initCheckoutElementsSdk + Payment Element)
  *   inline   -> ui_mode form           (stripe.initCheckoutFormSdk + Checkout form)
  * After payment Stripe sends the browser to the session's return_url (/thank-you).
+ * The embedded page takes its look from the session's branding_settings (stripe.ts);
+ * Elements and the inline form take the `appearance` below, matched to global.css.
  */
 import type { ClientCheckout } from "../../lib/gateways";
 
 interface Props { client: ClientCheckout }
 const { client } = Astro.props;
+
+const variables = {
+  colorPrimary: "#0A7B5E",
+  colorBackground: "#FFFFFF",
+  colorText: "#0C0D0F",
+  colorTextSecondary: "#696C73",
+  colorTextPlaceholder: "#9A9CA2",
+  colorDanger: "#C4321C",
+  fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
+  fontSizeBase: "14px",
+  borderRadius: "6px",
+  spacingUnit: "4px",
+  focusBoxShadow: "0 0 0 3px rgba(10, 123, 94, 0.22)",
+  focusOutline: "none",
+};
+const theme = {
+  variables,
+  fonts: [{ cssSrc: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" }],
+  // The checkout form element refuses appearance.rules, so rules go to Elements only.
+  rules: {
+    ".Input": { border: "1px solid #D3D3CD", boxShadow: "0 1px 2px rgba(12, 13, 15, 0.05)", padding: "10px 12px" },
+    ".Input:hover": { border: "1px solid #BDBDB6" },
+    ".Input:focus": { border: "1px solid #0A7B5E", boxShadow: "0 0 0 3px rgba(10, 123, 94, 0.22)" },
+    ".Label": { fontWeight: "500", color: "#33353A", fontSize: "13px" },
+    ".Tab": { border: "1px solid #D3D3CD", boxShadow: "0 1px 2px rgba(12, 13, 15, 0.05)" },
+    ".Tab:hover": { border: "1px solid #BDBDB6" },
+    ".Tab--selected": { border: "1px solid #0A7B5E", boxShadow: "0 0 0 1px #0A7B5E" },
+  },
+};
 ---
 <script is:inline src={client.scriptUrl}></script>
 
 {client.ui === "elements" ? (
-  <form id="elements-form" class="card" style="max-width:520px">
-    <div id="payment-element"></div>
-    <button id="pay-button" type="submit" style="margin-top:16px;width:100%" disabled>Pay {client.amountLabel}</button>
-    <p id="pay-error" class="muted" style="color:#c0392b"></p>
+  <form id="elements-form" class="sc-form">
+    <div class="sc-skeleton" id="sc-skeleton" aria-hidden="true"><span></span><span></span><span class="half"></span></div>
+    <div id="payment-element" aria-busy="true"></div>
+    <button id="pay-button" class="btn btn-primary btn-lg btn-block" type="submit" disabled>
+      <span class="sc-spinner" aria-hidden="true"></span>
+      <span class="sc-label">Pay {client.amountLabel}</span>
+    </button>
+    <div id="pay-error" class="alert alert-danger" role="alert" hidden></div>
   </form>
 ) : (
-  <div id="stripe-checkout" style="max-width:600px"></div>
+  <div class="sc-skeleton" id="sc-skeleton" aria-hidden="true"><span></span><span></span><span></span><span class="half"></span></div>
+  <div id="stripe-checkout" class:list={[client.ui === "embedded" && "sc-embedded"]} aria-busy="true"></div>
 )}
-<p id="checkout-error" class="msg" hidden></p>
+<div id="checkout-error" class="alert alert-danger" role="alert" hidden></div>
 
-<script is:inline define:vars={{ client }}>
+<script is:inline define:vars={{ client, theme }}>
   const showError = (msg) => {
+    document.getElementById("sc-skeleton")?.remove();
     const el = document.getElementById("checkout-error");
     el.textContent = msg;
     el.hidden = false;
   };
+  const ready = (el) => {
+    document.getElementById("sc-skeleton")?.remove();
+    el?.removeAttribute("aria-busy");
+  };
+  const appearance = (withRules) => ({
+    theme: "stripe",
+    variables: theme.variables,
+    ...(withRules ? { rules: theme.rules } : {}),
+  });
 
   (async () => {
     try {
       const stripe = Stripe(client.publishableKey);
 
       if (client.ui === "embedded") {
+        const mount = document.getElementById("stripe-checkout");
         const checkout = await stripe.createEmbeddedCheckoutPage({ clientSecret: client.clientSecret });
         checkout.mount("#stripe-checkout");
+        ready(mount);
         return;
       }
 
       if (client.ui === "inline") {
+        const mount = document.getElementById("stripe-checkout");
         const checkout = stripe.initCheckoutFormSdk({ clientSecret: client.clientSecret });
+        // The form SDK takes no elementsOptions at init; style it through its own methods.
+        try {
+          checkout.loadFonts?.(theme.fonts);
+          checkout.changeAppearance?.(appearance(false));
+        } catch (err) {
+          console.warn("Checkout form styling skipped:", err && err.message);
+        }
         const form = checkout.createForm();
         form.mount("#stripe-checkout");
+        ready(mount);
         const loaded = await checkout.loadActions();
         if (loaded.type !== "success") return showError(loaded.error.message);
         form.on("confirm", async (event) => {
@@ -55,23 +112,46 @@ const { client } = Astro.props;
       }
 
       // elements: our own form around Stripe's Payment Element
-      const checkout = stripe.initCheckoutElementsSdk({ clientSecret: client.clientSecret });
-      checkout.createPaymentElement().mount("#payment-element");
+      let checkout;
+      try {
+        checkout = stripe.initCheckoutElementsSdk({
+          clientSecret: client.clientSecret,
+          elementsOptions: { appearance: appearance(true), fonts: theme.fonts, loader: "never" },
+        });
+      } catch (err) {
+        console.warn("Payment Element styling skipped:", err && err.message);
+        checkout = stripe.initCheckoutElementsSdk({ clientSecret: client.clientSecret });
+      }
+      const mount = document.getElementById("payment-element");
+      const paymentElement = checkout.createPaymentElement();
+      paymentElement.on?.("ready", () => ready(mount));
+      paymentElement.mount("#payment-element");
       const loaded = await checkout.loadActions();
+      ready(mount);
       if (loaded.type !== "success") return showError(loaded.error.message);
 
       const button = document.getElementById("pay-button");
       const payError = document.getElementById("pay-error");
-      checkout.on("change", (session) => { button.disabled = !session.canConfirm; });
+      let busy = false;
+      const setBusy = (on) => {
+        busy = on;
+        button.classList.toggle("is-busy", on);
+        button.setAttribute("aria-busy", String(on));
+      };
+      checkout.on("change", (session) => { if (!busy) button.disabled = !session.canConfirm; });
       button.disabled = !loaded.actions.getSession().canConfirm;
 
       document.getElementById("elements-form").addEventListener("submit", async (e) => {
         e.preventDefault();
         button.disabled = true;
+        setBusy(true);
+        payError.hidden = true;
         payError.textContent = "";
         const result = await loaded.actions.confirm(); // redirects to return_url on success
         if (result.type === "error") {
           payError.textContent = result.error.message;
+          payError.hidden = false;
+          setBusy(false);
           button.disabled = false;
         }
       });
@@ -80,3 +160,20 @@ const { client } = Astro.props;
     }
   })();
 </script>
+
+<style>
+  .sc-form { display: grid; gap: 16px; }
+  .sc-embedded { margin: 0 -8px; }
+  /* .alert sets display:flex, which would override the hidden attribute */
+  .alert[hidden] { display: none; }
+  #checkout-error:not([hidden]) { margin-top: 12px; }
+
+  .sc-skeleton { display: grid; gap: 12px; }
+  .sc-skeleton span { display: block; height: 40px; border-radius: 6px; background: linear-gradient(90deg, var(--bg-muted) 0%, #f6f6f3 50%, var(--bg-muted) 100%); background-size: 200% 100%; animation: sc-shimmer 1.4s ease-in-out infinite; }
+  .sc-skeleton .half { width: 55%; }
+  @keyframes sc-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+  .sc-spinner { display: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35); border-top-color: #fff; animation: sc-spin 0.7s linear infinite; }
+  .is-busy .sc-spinner { display: inline-block; }
+  @keyframes sc-spin { to { transform: rotate(360deg); } }
+</style>

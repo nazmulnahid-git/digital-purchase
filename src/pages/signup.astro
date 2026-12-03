@@ -1,9 +1,10 @@
 ---
 import { env } from "cloudflare:workers";
-import Layout from "../layouts/Layout.astro";
+import AuthLayout from "../layouts/AuthLayout.astro";
+import Icon from "../components/ui/Icon.astro";
 import { createSession, hashPassword, safeNext } from "../lib/auth";
 
-const next = safeNext(Astro.url.searchParams.get("next"));
+const next = safeNext(Astro.url.searchParams.get("next"), "/pricing");
 let error = "";
 
 if (Astro.request.method === "POST") {
@@ -24,13 +25,30 @@ if (Astro.request.method === "POST") {
   }
 }
 ---
-<Layout title="Sign up">
-  <h1>Create an account</h1>
-  {error && <div class="msg">{error}</div>}
-  <form class="stack" method="post">
-    <label>Email <input name="email" type="email" required autocomplete="email" /></label>
-    <label>Password <input name="password" type="password" required minlength="6" autocomplete="new-password" /></label>
-    <button>Sign up</button>
-    <p class="muted">Already have an account? <a href={`/login?next=${encodeURIComponent(next)}`}>Log in</a></p>
-  </form>
-</Layout>
+<AuthLayout title="Sign up">
+  <a slot="top" class="btn btn-ghost btn-sm" href="/pricing">See plans</a>
+  <div class="card">
+    <div class="stack" style="--gap:6px;margin-bottom:24px">
+      <h1>Create your account</h1>
+      <p class="muted">You choose a plan on the next step. Plans start at $9 a month.</p>
+    </div>
+    {error && (
+      <div class="alert alert-danger" role="alert" style="margin-bottom:16px"><Icon name="alert" /><span>{error}</span></div>
+    )}
+    <form class="stack" method="post" style="--gap:16px">
+      <div class="field">
+        <label class="label" for="email">Email</label>
+        <input class="input" id="email" name="email" type="email" required autocomplete="email" autofocus />
+      </div>
+      <div class="field">
+        <label class="label" for="password">Password</label>
+        <input class="input" id="password" name="password" type="password" required minlength="6" autocomplete="new-password" />
+        <span class="hint">At least 6 characters.</span>
+      </div>
+      <button class="btn btn-primary btn-lg btn-block" style="margin-top:4px">Create account</button>
+    </form>
+  </div>
+  <p class="muted small" style="text-align:center;margin-top:20px">
+    Already a member? <a href={`/login?next=${encodeURIComponent(next)}`} style="font-weight:500">Log in</a>
+  </p>
+</AuthLayout>

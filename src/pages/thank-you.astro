@@ -1,8 +1,9 @@
 ---
-import Layout from "../layouts/Layout.astro";
+import CheckoutLayout from "../layouts/CheckoutLayout.astro";
+import Icon from "../components/ui/Icon.astro";
 import { createGateway, isGatewayId } from "../lib/gateways";
 import { findOrder, type Order } from "../lib/ledger";
-import { money, planName } from "../lib/plans";
+import { BILLINGS, TIERS, money, type Billing, type Tier } from "../lib/plans";
 
 const user = Astro.locals.user;
 if (!user) return Astro.redirect("/login?next=" + encodeURIComponent(Astro.url.pathname + Astro.url.search));
@@ -10,7 +11,11 @@ if (!user) return Astro.redirect("/login?next=" + encodeURIComponent(Astro.url.p
 const gatewayId = Astro.url.searchParams.get("gateway");
 if (!isGatewayId(gatewayId)) return Astro.redirect("/account");
 
-const externalId = await createGateway(gatewayId).resolveReturn(Astro.url, user);
+// A stale or tampered return URL (unknown session id) shows the "still processing" state instead of a 500.
+const externalId = await createGateway(gatewayId).resolveReturn(Astro.url, user).catch((e) => {
+  console.warn("resolveReturn failed", e);
+  return null;
+});
 let order: Order | null = externalId ? await findOrder(gatewayId, externalId) : null;
 if (order && order.user_id !== user.id) order = null;
 
@@ -21,34 +26,115 @@ const nextUrl = new URL(Astro.url);
 nextUrl.searchParams.set("attempt", String(attempt + 1));
 const keepWaiting = !order && attempt < MAX_TRIES;
 
+// ---- presentation only
+const tierName = order ? TIERS[order.tier as Tier]?.name ?? order.tier : "";
+const billingLabel = order ? BILLINGS[order.billing as Billing]?.label ?? order.billing : "";
+const credited = order ? order.amount_cents < 0 : false;
+const retry = new URL(Astro.url);
+retry.searchParams.delete("attempt");
+const retryUrl = retry.pathname + retry.search;
+const orderDate = order
+  ? new Date(order.created_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }) + " UTC"
+  : "";
 ---
-<Layout title="Thank you">
+<CheckoutLayout title={order ? "Thank you" : "Confirming payment"}>
   {keepWaiting && <meta http-equiv="refresh" content={`2;url=${nextUrl.pathname}${nextUrl.search}`} />}
 
-  {!order ? (
-    <>
-      <h1>Payment received</h1>
-      <div class="card" style="max-width:520px">
-        {keepWaiting ? (
-          <p>Waiting for confirmation from the payment provider… this page refreshes automatically.</p>
-        ) : (
-          <p>Still processing. Your order will appear on your <a href="/account">account page</a> once the provider confirms it.</p>
-        )}
-      </div>
-    </>
-  ) : (
-    <>
-      <h1>Thank you!</h1>
-      <div class="card" style="max-width:520px">
-        <p>Order <strong>#{order.id}</strong> ({order.type})</p>
-        <p>{planName(order.tier, order.billing)}</p>
-        <p>
-          {order.amount_cents < 0 ? "Credited" : "Paid"}: <strong>{money(Math.abs(order.amount_cents))}</strong>
-          {order.credit_cents > 0 && <span class="muted"> ({money(order.gross_cents)} − {money(order.credit_cents)} credit)</span>}
-        </p>
-        <a class="btn" href="/members">Go to members area</a>
-      </div>
+  <div class="ty">
+    {!order ? (
+      <section class="card ty-card" aria-live="polite">
+        <div class="card-body ty-body">
+          {keepWaiting ? (
+            <>
+              <div class="ty-icon ty-icon-wait" aria-hidden="true"><span class="ty-spinner"></span></div>
+              <h1>Confirming your payment</h1>
+              <p class="muted">Your payment is in. We're waiting for the payment provider to confirm it, which usually takes a few seconds. This page refreshes on its own.</p>
+              <div class="ty-progress" aria-hidden="true"><span style={`width:${Math.min(100, Math.round(((attempt + 1) / MAX_TRIES) * 100))}%`}></span></div>
+            </>
+          ) : (
+            <>
+              <div class="ty-icon ty-icon-info" aria-hidden="true"><Icon name="clock" size={26} /></div>
+              <h1>Still processing</h1>
+              <p class="muted">The payment provider hasn't confirmed this order yet. It will appear in your billing history as soon as it does, and you don't need to pay again.</p>
+              <div class="ty-actions">
+                <a class="btn btn-primary btn-lg" href="/account">View billing</a>
+                <a class="btn btn-lg" href={retryUrl}>Check again</a>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+    ) : (
+      <section class="card ty-card">
+        <div class="card-body ty-body">
+          <div class="ty-icon ty-icon-ok" aria-hidden="true"><Icon name="check" size={28} stroke={2.25} /></div>
+          <h1>{credited ? "Your plan has changed" : `Welcome to ${tierName}`}</h1>
+          <p class="muted">
+            {credited
+              ? "The credit has been applied to your account."
+              : "Your payment went through and your membership is active."}
+          </p>
+        </div>
 
-    </>
-  )}
-</Layout>
+        <dl class="ty-details">
+          <div><dt>Order</dt><dd class="num">#{order.id}</dd></div>
+          <div><dt>Plan</dt><dd>{tierName} · {billingLabel}</dd></div>
+          <div><dt>Date</dt><dd>{orderDate}</dd></div>
+          {order.credit_cents > 0 && (
+            <>
+              <div><dt>Plan price</dt><dd class="num">{money(order.gross_cents)}</dd></div>
+              <div><dt>Credit from previous plan</dt><dd class="num ty-credit">−{money(order.credit_cents)}</dd></div>
+            </>
+          )}
+          <div class="ty-total"><dt>{credited ? "Credited" : "Paid"}</dt><dd class="num">{money(Math.abs(order.amount_cents))}</dd></div>
+        </dl>
+
+        <div class="card-body ty-actions">
+          <a class="btn btn-primary btn-lg" href="/members">Open your library <span class="arrow"><Icon name="arrowRight" size={16} /></span></a>
+          <a class="btn btn-lg" href="/account">View billing</a>
+        </div>
+      </section>
+    )}
+    {order && <p class="ty-foot small muted">Manage or cancel your plan any time from <a href="/account">Billing and plan</a>.</p>}
+  </div>
+</CheckoutLayout>
+
+<style>
+  .ty { max-width: 520px; margin: 8px auto 0; }
+  .ty-card { box-shadow: var(--shadow); overflow: hidden; }
+  .ty-body { text-align: center; padding: 40px 32px 28px; display: grid; justify-items: center; gap: 12px; }
+  .ty-body h1 { font-size: 24px; letter-spacing: -0.025em; }
+  .ty-body p { max-width: 400px; font-size: 14.5px; }
+
+  .ty-icon { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 6px; }
+  .ty-icon-ok { background: var(--brand-50); color: var(--brand); box-shadow: 0 0 0 8px rgba(10, 123, 94, 0.06); animation: ty-pop .45s var(--ease) both; }
+  .ty-icon-info { background: var(--bg-muted); color: var(--ink-2); }
+  .ty-icon-wait { background: var(--brand-50); }
+  @keyframes ty-pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  .ty-spinner { width: 26px; height: 26px; border-radius: 50%; border: 2.5px solid var(--brand-100); border-top-color: var(--brand); animation: ty-spin .8s linear infinite; }
+  @keyframes ty-spin { to { transform: rotate(360deg); } }
+
+  .ty-progress { width: 100%; max-width: 280px; height: 4px; border-radius: 4px; background: var(--bg-muted); overflow: hidden; margin-top: 8px; }
+  .ty-progress span { display: block; height: 100%; background: var(--brand); border-radius: 4px; transition: width .4s var(--ease); }
+
+  .ty-details { margin: 0; padding: 4px 32px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--bg-subtle); }
+  .ty-details > div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; font-size: 14px; border-bottom: 1px dashed var(--border); }
+  .ty-details > div:last-child { border-bottom: 0; }
+  .ty-details dt { color: var(--muted); }
+  .ty-details dd { margin: 0; color: var(--ink); text-align: right; }
+  .ty-credit { color: var(--brand); }
+  .ty-total dt, .ty-total dd { font-weight: 600; color: var(--ink); font-size: 15px; }
+
+  .ty-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .card-body.ty-actions { padding: 20px 32px 28px; }
+  .ty-body .ty-actions { margin-top: 10px; }
+  .ty-foot { text-align: center; margin-top: 16px; }
+
+  @media (max-width: 480px) {
+    .ty-body { padding: 32px 20px 24px; }
+    .ty-details { padding: 4px 20px; }
+    .card-body.ty-actions { padding: 20px; }
+    .ty-actions .btn { width: 100%; }
+  }
+</style>

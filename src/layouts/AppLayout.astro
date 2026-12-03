@@ -1,0 +1,100 @@
+---
+/**
+ * Signed-in app shell: sidebar + content. Used by /account, /members/*, /admin.
+ * Pages render their own .page-head; pass `section` to highlight the sidebar link.
+ */
+import Head from "../components/ui/Head.astro";
+import Logo from "../components/ui/Logo.astro";
+import Icon, { type IconName } from "../components/ui/Icon.astro";
+import TestBar from "../components/ui/TestBar.astro";
+import Flash from "../components/ui/Flash.astro";
+import { TIERS } from "../lib/plans";
+
+interface Props { title?: string; section?: "library" | "account" | "admin" | string }
+const { title, section } = Astro.props;
+const { user, tier } = Astro.locals;
+const path = Astro.url.pathname;
+
+type Link = { href: string; label: string; icon: IconName; id: string; badge?: string };
+const main: Link[] = [
+  { href: "/members", label: "Library", icon: "library", id: "library", badge: tier ? TIERS[tier].name : undefined },
+  { href: "/account", label: "Billing and plan", icon: "card", id: "account" },
+];
+const more: Link[] = [
+  { href: "/pricing", label: "Plans and pricing", icon: "receipt", id: "pricing" },
+  { href: "/", label: "Website", icon: "home", id: "home" },
+];
+const isCur = (l: Link) => (section ? section === l.id : path === l.href) ? "page" : undefined;
+---
+<!doctype html>
+<html lang="en">
+  <head><Head title={title} /></head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <TestBar />
+    <div class="app" id="app">
+      <aside class="sidebar" aria-label="App">
+        <Logo />
+        {main.map((l) => (
+          <a class="side-link" href={l.href} aria-current={isCur(l)}>
+            <Icon name={l.icon} />{l.label}{l.badge && <span class="badge badge-brand">{l.badge}</span>}
+          </a>
+        ))}
+        <div class="side-label">More</div>
+        {more.map((l) => (
+          <a class="side-link" href={l.href} aria-current={isCur(l)}><Icon name={l.icon} />{l.label}</a>
+        ))}
+        {section === "admin" && (
+          <>
+            <div class="side-label">Admin</div>
+            <a class="side-link" href="/admin" aria-current="page"><Icon name="database" />Dashboard</a>
+          </>
+        )}
+        <div class="sidebar-foot">
+          {user ? (
+            <>
+              <div class="user-chip">
+                <span class="avatar">{user.email.slice(0, 1).toUpperCase()}</span>
+                <div class="who">
+                  <div style="font-weight:500">{user.email}</div>
+                  <div class="muted">{tier ? `${TIERS[tier].name} member` : "No active plan"}</div>
+                </div>
+              </div>
+              <form method="post" action="/actions/logout">
+                <button class="side-link btn-block" style="border:0;background:none;font:inherit;cursor:pointer;width:100%"><Icon name="logout" />Log out</button>
+              </form>
+            </>
+          ) : (
+            <a class="side-link" href="/login"><Icon name="user" />Log in</a>
+          )}
+        </div>
+      </aside>
+      <div class="app-main">
+        <div class="app-topbar">
+          <Logo />
+          <button class="btn btn-ghost btn-sm" type="button" id="app-menu" aria-expanded="false" aria-controls="app" aria-label="Open menu"><Icon name="menu" size={18} /></button>
+        </div>
+        <main id="main" class="app-content">
+          <Flash />
+          <slot />
+        </main>
+      </div>
+    </div>
+    <script>
+      const app = document.getElementById("app")!;
+      const btn = document.getElementById("app-menu")!;
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const open = app.dataset.open !== "true";
+        app.dataset.open = String(open);
+        btn.setAttribute("aria-expanded", String(open));
+      });
+      document.addEventListener("click", (e) => {
+        if (app.dataset.open === "true" && !(e.target as Element).closest(".sidebar")) {
+          app.dataset.open = "false";
+          btn.setAttribute("aria-expanded", "false");
+        }
+      });
+    </script>
+  </body>
+</html>

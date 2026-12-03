@@ -43,6 +43,23 @@ const REFUNDED = "refunded";
 
 /* ------------------------------------------------------------------ helpers */
 
+/**
+ * Look of Stripe-rendered checkout (hosted and embedded pages), matched to src/styles/global.css.
+ * The icon is only sent when Stripe can fetch it (a public https origin, not localhost).
+ */
+function brandingSettings(origin: string): Stripe.Checkout.SessionCreateParams.BrandingSettings {
+  const url = new URL(origin);
+  const publicOrigin = url.protocol === "https:" && !/^(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(url.hostname);
+  return {
+    display_name: "MemberHub",
+    button_color: "#0A7B5E",
+    background_color: "#FFFFFF",
+    border_style: "rounded",
+    font_family: "inter",
+    ...(publicOrigin ? { icon: { type: "url", url: `${origin}/brand/icon-512.png` } } : {}),
+  };
+}
+
 let client: Stripe | null = null;
 function stripe(): Stripe {
   if (!env.STRIPE_SECRET_KEY) throw new GatewayError("Stripe is not configured (STRIPE_SECRET_KEY is missing).");
@@ -82,6 +99,9 @@ async function ensureProduct(tier: Tier): Promise<string> {
     await stripe().products.create({ id, name: TIERS[tier].name, metadata: { tier } });
   } catch (e) {
     if (!isStripeError(e, "resource_already_exists")) throw e;
+    // Keep the Stripe product name in sync with TIERS (shown on Stripe's checkout and receipts).
+    const existing = await stripe().products.retrieve(id);
+    if (existing.name !== TIERS[tier].name) await stripe().products.update(id, { name: TIERS[tier].name });
   }
   productsReady.add(tier);
   return id;
@@ -328,6 +348,7 @@ export class StripeGateway implements PaymentGateway {
       ...(lifetime ? { payment_intent_data: { metadata: md } } : { subscription_data: { metadata: md } }),
       ...(discounts ? { discounts } : {}),
       integration_identifier: INTEGRATION_ID,
+      ...(ui === "hosted" || ui === "embedded" ? { branding_settings: brandingSettings(opts.origin) } : {}),
       ...(ui === "hosted"
         ? { success_url: thankYou, cancel_url: `${opts.origin}/checkout?tier=${change.tier}&billing=${change.billing}` }
         : { return_url: thankYou }),

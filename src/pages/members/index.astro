@@ -1,24 +1,98 @@
 ---
-import Layout from "../../layouts/Layout.astro";
+import AppLayout from "../../layouts/AppLayout.astro";
+import Icon, { type IconName } from "../../components/ui/Icon.astro";
 import { TIERS, type Tier } from "../../lib/plans";
 
 const current = Astro.locals.tier!; // middleware guarantees access
 const tiers = Object.keys(TIERS) as Tier[];
+const unlocked = (t: Tier) => TIERS[t].rank <= TIERS[current].rank;
+
+// Icon per perk, matched on its wording (perks come from plans.ts).
+const perkIcon = (p: string): IconName =>
+  /community/i.test(p) ? "users" : /q&a/i.test(p) ? "video" : /call/i.test(p) ? "calendar" : /everything/i.test(p) ? "check" : "book";
+
+// What this member can open now: their tiers' own perks, without the "Everything in X" lines.
+const available = tiers.filter(unlocked).flatMap((t) =>
+  TIERS[t].perks.filter((p) => !/^everything/i.test(p)).map((p) => ({ tier: t, perk: p })));
 ---
-<Layout title="Members">
-  <h1>Members area</h1>
-  <p>Your access level: <strong>{TIERS[current].name}</strong></p>
-  <div class="grid">
+<AppLayout title="Library" section="library">
+  <div class="page-head">
+    <div>
+      <div class="row" style="--gap:10px">
+        <h1>Your library</h1>
+        <span class="badge badge-brand badge-dot">{TIERS[current].name} access</span>
+      </div>
+      <p>Collections unlock by plan. Higher plans include everything below them.</p>
+    </div>
+    {current !== "t3" && <a class="btn btn-sm" href="/pricing">Compare plans</a>}
+  </div>
+
+  <div class="collections">
     {tiers.map((t) => {
-      const unlocked = TIERS[t].rank <= TIERS[current].rank;
+      const open = unlocked(t);
       return (
-        <div class="card">
-          <h3 style="margin-top:0">{TIERS[t].name} content</h3>
-          {unlocked
-            ? <a class="btn" href={`/members/${t}`}>Open</a>
-            : <a class="btn secondary" href={`/members/${t}`}>Locked — upgrade</a>}
-        </div>
+        <article class:list={["card collection", { locked: !open }]}>
+          <div class="card-body stack" style="--gap:14px">
+            <div class="row between">
+              <span class:list={["lock", { open }]}><Icon name={open ? "unlock" : "lock"} size={18} /></span>
+              {open ? <span class="badge badge-brand">Unlocked</span> : <span class="badge">Locked</span>}
+            </div>
+            <div>
+              <h2 class="collection-title">{TIERS[t].name} library</h2>
+              <p class="muted small">{TIERS[t].tagline}</p>
+            </div>
+            <ul class="perks">
+              {TIERS[t].perks.map((p) => (
+                <li><Icon name={perkIcon(p)} size={15} />{p}</li>
+              ))}
+            </ul>
+          </div>
+          <div class="card-footer">
+            {open
+              ? <a class="btn btn-primary btn-sm btn-block" href={`/members/${t}`}>Open {TIERS[t].name} library <span class="arrow">→</span></a>
+              : <a class="btn btn-sm btn-block" href={`/members/${t}`}><Icon name="lock" size={14} />Upgrade to {TIERS[t].name}</a>}
+          </div>
+        </article>
       );
     })}
   </div>
-</Layout>
+
+  <h2 class="section-title">Included in your plan</h2>
+  <div class="card">
+    <ul class="items">
+      {available.map(({ tier, perk }) => (
+        <li>
+          <a href={`/members/${tier}`}>
+            <span class="item-icon"><Icon name={perkIcon(perk)} size={16} /></span>
+            <span class="item-name">{perk}</span>
+            <span class="badge">{TIERS[tier].name}</span>
+            <Icon name="chevronRight" size={16} class="chev" />
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</AppLayout>
+
+<style>
+  .collections { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 1080px) { .collections { grid-template-columns: 1fr; } }
+  .collection { display: flex; flex-direction: column; }
+  .collection .card-body { flex: 1; align-content: start; }
+  .collection-title { font-size: 17px; letter-spacing: -0.015em; margin-bottom: 4px; }
+  .lock { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 9px; background: var(--bg-subtle); border: 1px solid var(--border); color: var(--faint); }
+  .lock.open { background: var(--brand-50); border-color: var(--brand-100); color: var(--brand); }
+  .locked .collection-title, .locked .perks { color: var(--muted); }
+  .perks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 14px; color: var(--ink-2); }
+  .perks li { display: flex; align-items: center; gap: 10px; }
+  .perks :global(svg) { color: var(--muted); flex: none; }
+  .collection:not(.locked) .perks :global(svg) { color: var(--brand); }
+  .items { list-style: none; margin: 0; padding: 0; }
+  .items li + li { border-top: 1px solid var(--border); }
+  .items a { display: flex; align-items: center; gap: 14px; padding: 14px 20px; color: var(--ink); transition: background-color .12s; }
+  .items a:hover { background: #fafaf8; color: var(--ink); }
+  .item-icon { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; background: var(--brand-50); color: var(--brand); flex: none; }
+  .item-name { font-size: 14px; font-weight: 500; flex: 1; }
+  .items :global(.chev) { color: var(--faint); transition: transform .15s var(--ease); }
+  .items a:hover :global(.chev) { transform: translateX(2px); color: var(--muted); }
+</style>

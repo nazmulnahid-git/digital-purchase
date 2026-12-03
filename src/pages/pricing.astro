@@ -1,0 +1,268 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Pricing from "../components/Pricing.astro";
+import { INSTALLMENT_COUNT, PRICES, TIERS, type Tier } from "../lib/plans";
+
+const { user } = Astro.locals;
+const tiers = Object.keys(TIERS) as Tier[];
+const usd = (c: number) => "$" + (c % 100 === 0 ? c / 100 : (c / 100).toFixed(2));
+
+/** Comparison rows: true = included, false = not included, string = included with a detail. */
+const ROWS: { label: string; v: Record<Tier, boolean | string> }[] = [
+  { label: "Starter library: courses and templates", v: { t1: true, t2: true, t3: true } },
+  { label: "Pro library: advanced courses and toolkits", v: { t1: false, t2: true, t3: true } },
+  { label: "Elite library: masterclasses and case files", v: { t1: false, t2: false, t3: true } },
+  { label: "Member community and forums", v: { t1: true, t2: true, t3: true } },
+  { label: "Monthly live Q&A", v: { t1: false, t2: true, t3: true } },
+  { label: "Q&A recordings", v: { t1: false, t2: true, t3: true } },
+  { label: "Downloadable project files", v: { t1: false, t2: true, t3: true } },
+  { label: "1:1 call with an expert", v: { t1: false, t2: false, t3: "1 call" } },
+  { label: "Early access to new courses", v: { t1: false, t2: false, t3: true } },
+];
+
+const BILLING_NOTES = [
+  {
+    title: "Monthly and yearly plans renew",
+    body: "They renew until you cancel. A cancelled plan keeps its access until the end of the period you paid for.",
+    icon: '<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5L20 16M20 20v-4h-4"/>',
+  },
+  {
+    title: "Plan changes are prorated",
+    body: "Moving between monthly and yearly, or up or down a plan, is prorated by Stripe. You pay or get credited the difference only.",
+    icon: '<path d="M7 7h11l-3-3M17 17H6l3 3"/>',
+  },
+  {
+    title: "Unused time becomes credit",
+    body: "Moving to Lifetime or the 3-payment plan credits the unused value of your current plan against the first payment.",
+    icon: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6"/>',
+  },
+  {
+    title: `${INSTALLMENT_COUNT} payments, then lifetime`,
+    body: `The ${INSTALLMENT_COUNT}-payment plan charges once a month for ${INSTALLMENT_COUNT} months. After the last payment your access never expires.`,
+    icon: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  },
+  {
+    title: "Payments run on Stripe",
+    body: "Cards, wallets and Link are processed by Stripe. Invoices and saved cards live in the Stripe billing portal.",
+    icon: '<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>',
+  },
+  {
+    title: "Change plans from your account",
+    body: "Upgrade, downgrade, switch billing or cancel from the Billing and plan page. Every change shows the amount before you confirm.",
+    icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  },
+];
+
+const FAQ = [
+  {
+    q: "Can I cancel at any time?",
+    a: "Yes. Monthly and yearly plans cancel at the end of the current period from the Billing and plan page, and you keep access until that date. You can resume before it ends at no cost.",
+  },
+  {
+    q: "What happens when I upgrade in the middle of a period?",
+    a: "Stripe prorates the change: you pay for the higher plan only for the days left in the period, minus what you already paid for the lower one. The checkout page shows the exact amount first.",
+  },
+  {
+    q: `How does the ${INSTALLMENT_COUNT}-payment plan work?`,
+    a: `You get the plan's lifetime access, paid in ${INSTALLMENT_COUNT} monthly payments. The first is charged today. After the last one, the plan never expires and nothing else is charged.`,
+  },
+  {
+    q: "If a payment fails, do I lose access?",
+    a: "Not straight away. Stripe retries the card and your access continues while the payment is past due. You can update your card in the billing portal.",
+  },
+  {
+    q: "Do I need an account before I buy?",
+    a: "Yes. Choosing a plan asks you to create an account with your email and a password first, then takes you straight to checkout.",
+  },
+  {
+    q: "Is this a real store?",
+    a: "It runs in Stripe test mode, so no card is ever charged. Pay with 4242 4242 4242 4242, any future expiry date and any CVC.",
+  },
+];
+---
+<Layout title="Pricing" description={`MemberHub plans: Starter, Pro and Elite, from ${usd(PRICES.t1.monthly)} a month. Monthly, yearly, ${INSTALLMENT_COUNT} payments or lifetime.`}>
+  <section class="pricing-hero">
+    <div class="container">
+      <div class="head">
+        <h1>Membership plans from {usd(PRICES.t1.monthly)} a month</h1>
+        <p class="lead">
+          Three plans, each billed monthly, yearly, in {INSTALLMENT_COUNT} payments or once.
+          Change or cancel from your account at any time.
+        </p>
+      </div>
+      <Pricing />
+    </div>
+  </section>
+
+  <section class="block" id="compare" aria-labelledby="compare-h">
+    <div class="container">
+      <div class="block-head">
+        <h2 id="compare-h">Compare plans</h2>
+        <p class="muted">Each plan includes everything in the plan before it.</p>
+      </div>
+      <div class="card compare">
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col"><span class="sr-only">Feature</span></th>
+                {tiers.map((t) => (
+                  <th scope="col" class="tier-col">
+                    <span class="tier-name">{TIERS[t].name}</span>
+                    <span class="tier-from num">from {usd(PRICES[t].monthly)} / month</span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {ROWS.map((r) => (
+                <tr>
+                  <th scope="row" class="feat">{r.label}</th>
+                  {tiers.map((t) => {
+                    const v = r.v[t];
+                    return (
+                      <td class="cell">
+                        {v === false ? (
+                          <span class="dash" aria-label="Not included">–</span>
+                        ) : (
+                          <span class="yes">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Included"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                            {typeof v === "string" && <span>{v}</span>}
+                          </span>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+              <tr class="price-row">
+                <th scope="row" class="feat">Yearly price</th>
+                {tiers.map((t) => <td class="cell num">{usd(PRICES[t].yearly)}</td>)}
+              </tr>
+              <tr class="price-row">
+                <th scope="row" class="feat">Lifetime price</th>
+                {tiers.map((t) => <td class="cell num">{usd(PRICES[t].lifetime)} <span class="muted small">or {INSTALLMENT_COUNT} × {usd(PRICES[t].installment)}</span></td>)}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block alt" id="billing" aria-labelledby="billing-h">
+    <div class="container">
+      <div class="block-head">
+        <h2 id="billing-h">How billing works</h2>
+        <p class="muted">The rules behind every charge, credit and renewal.</p>
+      </div>
+      <div class="notes">
+        {BILLING_NOTES.map((n) => (
+          <div class="note-item">
+            <span class="note-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={n.icon} />
+            </span>
+            <h3>{n.title}</h3>
+            <p class="muted">{n.body}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="questions" aria-labelledby="faq-h">
+    <div class="container faq-grid">
+      <div class="block-head">
+        <h2 id="faq-h">Billing questions</h2>
+        <p class="muted">About plans, payments and cancelling.</p>
+      </div>
+      <div class="faq">
+        {FAQ.map((f) => (
+          <details>
+            <summary>
+              <span>{f.q}</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+            </summary>
+            <p>{f.a}</p>
+          </details>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="close">
+    <div class="container">
+      <div class="card close-card">
+        <div>
+          <h2>{user ? "Manage your membership" : "Create your account first"}</h2>
+          <p class="muted">
+            {user
+              ? "Switch plans, update your card or see past orders on the Billing and plan page."
+              : "Sign up with an email and a password, then pick a plan when you are ready."}
+          </p>
+        </div>
+        {user
+          ? <a class="btn btn-lg" href="/account">Open billing and plan</a>
+          : <a class="btn btn-lg btn-dark" href="/signup">Create an account</a>}
+      </div>
+    </div>
+  </section>
+</Layout>
+
+<style>
+  .pricing-hero { padding: clamp(48px, 7vw, 88px) 0 72px; background: linear-gradient(var(--bg-subtle), var(--bg) 60%); border-bottom: 1px solid var(--border); }
+  .head { text-align: center; max-width: 680px; margin: 0 auto 36px; display: grid; gap: 14px; }
+
+  .block { padding: clamp(56px, 7vw, 96px) 0; }
+  .block.alt { background: var(--bg-subtle); border-block: 1px solid var(--border); }
+  .block-head { display: grid; gap: 8px; margin-bottom: 28px; max-width: 560px; align-content: start; }
+
+  .compare { overflow: hidden; }
+  .compare .table { font-size: 14px; }
+  .compare th.tier-col { vertical-align: bottom; padding-block: 16px; min-width: 150px; }
+  .tier-name { display: block; font-size: 15px; font-weight: 600; color: var(--ink); letter-spacing: -0.01em; }
+  .tier-from { display: block; font-weight: 400; color: var(--muted); margin-top: 2px; }
+  .compare th.feat { text-align: left; font-weight: 400; color: var(--ink-2); font-size: 14px; background: none; padding: 13px 16px; border-bottom: 1px solid var(--border); white-space: normal; min-width: 220px; }
+  .compare td.cell { padding: 13px 16px; vertical-align: middle; }
+  .compare tr:last-child th.feat { border-bottom: 0; }
+  .yes { display: inline-flex; align-items: center; gap: 6px; color: var(--brand); font-weight: 500; }
+  .yes span { color: var(--ink-2); font-size: 13px; }
+  .dash { color: var(--faint); }
+  .price-row th.feat, .price-row td.cell { background: var(--bg-subtle); color: var(--ink); }
+  .price-row td.cell { font-weight: 500; }
+
+  .notes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; }
+  .note-item { background: var(--surface); padding: 26px; display: grid; gap: 8px; align-content: start; }
+  .note-item h3 { font-size: 15px; margin-top: 6px; }
+  .note-item p { font-size: 14px; }
+  .note-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; background: var(--brand-50); color: var(--brand); border: 1px solid var(--brand-100); }
+
+  .faq-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 48px; }
+  .faq { border-top: 1px solid var(--border); }
+  .faq details { border-bottom: 1px solid var(--border); }
+  .faq summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 0; cursor: pointer; font-weight: 500; font-size: 15px; color: var(--ink); }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary svg { flex: none; color: var(--muted); transition: transform .2s var(--ease); }
+  .faq summary:hover svg { color: var(--ink); }
+  .faq details[open] summary svg { transform: rotate(180deg); }
+  .faq details p { color: var(--ink-2); padding: 0 32px 20px 0; font-size: 14.5px; max-width: 640px; }
+
+  .close { padding: 0 0 clamp(56px, 7vw, 96px); }
+  .close-card { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; padding: 32px 36px; background: var(--bg-subtle); }
+  .close-card h2 { font-size: 22px; }
+  .close-card p { margin-top: 6px; }
+
+  @media (max-width: 960px) {
+    .notes { grid-template-columns: 1fr 1fr; }
+    .faq-grid { grid-template-columns: 1fr; gap: 8px; }
+  }
+  @media (max-width: 640px) {
+    .compare th.feat { position: sticky; left: 0; z-index: 1; background: var(--surface); min-width: 170px; box-shadow: 1px 0 0 var(--border); }
+    .compare thead th:first-child { position: sticky; left: 0; z-index: 2; box-shadow: 1px 0 0 var(--border); }
+    .price-row th.feat { background: var(--bg-subtle); }
+    .compare th.tier-col { min-width: 120px; }
+    .notes { grid-template-columns: 1fr; }
+    .close-card { padding: 24px; }
+    .close-card .btn { width: 100%; }
+  }
+</style>
