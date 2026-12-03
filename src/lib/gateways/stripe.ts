@@ -47,16 +47,19 @@ const REFUNDED = "refunded";
  * Look of Stripe-rendered checkout (hosted and embedded pages), matched to src/styles/global.css.
  * The icon is only sent when Stripe can fetch it (a public https origin, not localhost).
  */
-function brandingSettings(origin: string): Stripe.Checkout.SessionCreateParams.BrandingSettings {
+function brandingSettings(origin: string, ui: "hosted" | "embedded"): Stripe.Checkout.SessionCreateParams.BrandingSettings {
   const url = new URL(origin);
   const publicOrigin = url.protocol === "https:" && !/^(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(url.hostname);
+  // Stripe must fetch the icon, so only a public https origin can send it, and
+  // embedded_page rejects `icon` outright ("You cannot set `icon` when `ui_mode` is `embedded_page`").
+  const withIcon = publicOrigin && ui === "hosted";
   return {
     display_name: "MemberHub",
     button_color: "#0A7B5E",
     background_color: "#FFFFFF",
     border_style: "rounded",
     font_family: "inter",
-    ...(publicOrigin ? { icon: { type: "url", url: `${origin}/brand/icon-512.png` } } : {}),
+    ...(withIcon ? { icon: { type: "url", url: `${origin}/brand/icon-512.png` } } : {}),
   };
 }
 
@@ -118,6 +121,7 @@ async function ensurePrice(tier: Tier, billing: Billing): Promise<string> {
   const { data } = await stripe().prices.list({ lookup_keys: [key], active: true, limit: 1 });
   const found = data[0];
   if (found && found.unit_amount === amount && (found.recurring?.interval ?? null) === interval) {
+    await ensureProduct(tier); // keeps the product name in sync with TIERS (once per isolate)
     priceCache.set(key, found.id);
     return found.id;
   }
@@ -348,10 +352,13 @@ export class StripeGateway implements PaymentGateway {
       ...(lifetime ? { payment_intent_data: { metadata: md } } : { subscription_data: { metadata: md } }),
       ...(discounts ? { discounts } : {}),
       integration_identifier: INTEGRATION_ID,
-      ...(ui === "hosted" || ui === "embedded" ? { branding_settings: brandingSettings(opts.origin) } : {}),
+      ...(ui === "hosted" || ui === "embedded" ? { branding_settings: brandingSettings(opts.origin, ui) } : {}),
       ...(ui === "hosted"
         ? { success_url: thankYou, cancel_url: `${opts.origin}/checkout?tier=${change.tier}&billing=${change.billing}` }
         : { return_url: thankYou }),
+    }).catch((e) => {
+      if (isStripeError(e)) throw new GatewayError(`Stripe could not start checkout: ${e.message}`);
+      throw e;
     });
 
     if (ui === "hosted") {
