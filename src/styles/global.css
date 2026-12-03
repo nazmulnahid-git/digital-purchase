@@ -221,7 +221,7 @@ a.card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm);
 .testbar code { white-space: nowrap; overflow-wrap: normal; background: rgba(255,255,255,.45); border-color: rgba(0,0,0,.08); color: #3a2600; }
 
 /* ---------------------------------------------------------------- site header */
-.site-header { position: sticky; top: 0; z-index: 40; background: rgba(255,255,255,.62); backdrop-filter: saturate(180%) blur(18px); -webkit-backdrop-filter: saturate(180%) blur(18px); border-bottom: 1px solid rgba(12,13,15,.07); }
+.site-header { position: sticky; top: 0; z-index: 40; background: rgba(255,255,255,.62); -webkit-backdrop-filter: saturate(180%) blur(18px); backdrop-filter: saturate(180%) blur(18px); border-bottom: 1px solid rgba(12,13,15,.07); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .site-header { background: rgba(255,255,255,.96); } }
 .site-header .container { height: var(--header-h); display: flex; align-items: center; gap: 28px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 650; font-size: 16px; letter-spacing: -0.02em; }
@@ -280,7 +280,7 @@ a.card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm);
   .app { grid-template-columns: 1fr; }
   .sidebar { display: none; }
   .app[data-open="true"] .sidebar { display: flex; position: fixed; inset: 0 auto 0 0; width: 280px; z-index: 60; box-shadow: var(--shadow-lg); background: var(--bg-subtle); }
-  .app-topbar { display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 16px; border-bottom: 1px solid rgba(12,13,15,.07); background: rgba(255,255,255,.62); backdrop-filter: saturate(180%) blur(18px); -webkit-backdrop-filter: saturate(180%) blur(18px); position: sticky; top: 0; z-index: 30; }
+  .app-topbar { display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 16px; border-bottom: 1px solid rgba(12,13,15,.07); background: rgba(255,255,255,.62); -webkit-backdrop-filter: saturate(180%) blur(18px); backdrop-filter: saturate(180%) blur(18px); position: sticky; top: 0; z-index: 30; }
 }
 
 /* ---------------------------------------------------------------- auth */
