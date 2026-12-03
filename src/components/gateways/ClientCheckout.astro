@@ -1,0 +1,9 @@
+---
+/** Picks the on-page checkout renderer for a gateway. Add a branch per new gateway. */
+import type { ClientCheckout } from "../../lib/gateways";
+import StripeCheckout from "./StripeCheckout.astro";
+
+interface Props { client: ClientCheckout }
+const { client } = Astro.props;
+---
+{client.gateway === "stripe" && <StripeCheckout client={client} />}

@@ -17,9 +17,35 @@ export interface Quote {
   note?: string;
 }
 
+/**
+ * How the payment form is presented. Gateways list the ones they support.
+ * - hosted:   redirect to the gateway's own checkout page
+ * - embedded: the gateway's full checkout page embedded in ours
+ * - elements: our own layout built from the gateway's payment-field components
+ * - inline:   the gateway's compact checkout form rendered inline in our page
+ */
+export type CheckoutUi = "hosted" | "embedded" | "elements" | "inline";
+
+export interface CheckoutUiOption { id: CheckoutUi; label: string; description: string }
+
+/** What the browser needs to render a non-hosted checkout. Rendered by the gateway's own component. */
+export interface ClientCheckout {
+  gateway: GatewayId;
+  ui: Exclude<CheckoutUi, "hosted">;
+  clientSecret: string;
+  publishableKey: string;
+  scriptUrl: string;
+  amountLabel: string;
+}
+
+export type StartResult = { redirect: string } | { client: ClientCheckout };
+
 export interface PaymentGateway {
   readonly id: GatewayId;
   readonly label: string;
+
+  /** Checkout styles this gateway supports (first = default). */
+  readonly checkoutUis: CheckoutUiOption[];
 
   /** Has the keys/secrets it needs. */
   isConfigured(): boolean;
@@ -31,10 +57,12 @@ export interface PaymentGateway {
 
   /**
    * Carry out a purchase or plan change (change.mode: checkout | in_place | replace | resume).
-   * Returns the URL to send the browser to: a hosted checkout page, or our /thank-you page.
+   * Returns either a URL to send the browser to (hosted checkout page, or our /thank-you page),
+   * or a client-side checkout session to render on our page (embedded / elements / inline).
+   * `ui` is ignored for changes that need no payment form (in-place changes, resume).
    * State changes are applied from webhooks, not here (except optimistic UI hints).
    */
-  start(user: User, change: PlanChange, opts: { origin: string }): Promise<{ redirect: string }>;
+  start(user: User, change: PlanChange, opts: { origin: string; ui: CheckoutUi }): Promise<StartResult>;
 
   /** Cancel at period end (true) or undo that (false). Recurring plans only. */
   setCancelAtPeriodEnd(user: User, sub: Subscription, cancel: boolean): Promise<void>;

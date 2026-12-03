@@ -22,12 +22,21 @@ import {
   saveCustomer, setSubscriptionStatus, unusedValue, upsertSubscription,
   type Order, type OrderInput, type PlanChange, type SubStatus, type Subscription,
 } from "../ledger";
-import { GatewayError, type PaymentGateway, type Quote } from "./types";
+import { GatewayError, type CheckoutUi, type CheckoutUiOption, type PaymentGateway, type Quote, type StartResult } from "./types";
 
 const GW = "stripe";
 const CURRENCY = "usd";
 const MIN_CHARGE = 50; // Stripe's minimum charge for USD, in cents
 const INTEGRATION_ID = "memberhub-checkout-qzvkrnbt";
+const STRIPE_JS = "https://js.stripe.com/endive/stripe.js"; // versioned Stripe.js matching API 2026-11-18.endive
+
+/** Our checkout styles -> Stripe Checkout Session ui_mode. */
+const UI_MODE = {
+  hosted: "hosted_page",
+  embedded: "embedded_page",
+  elements: "elements",
+  inline: "form",
+} as const satisfies Record<CheckoutUi, Stripe.Checkout.SessionCreateParams.UiMode>;
 const REPLACED = "replaced_by_new_plan";       // cancellation comment: old plan swapped for a new one
 const INSTALLMENTS_DONE = "installments_complete";
 const REFUNDED = "refunded";
@@ -173,6 +182,12 @@ async function replaceCredit(user: User, change: PlanChange) {
 export class StripeGateway implements PaymentGateway {
   readonly id = "stripe" as const;
   readonly label = "Stripe";
+  readonly checkoutUis: CheckoutUiOption[] = [
+    { id: "hosted", label: "Hosted checkout", description: "Redirect to Stripe's checkout page (checkout.stripe.com)." },
+    { id: "embedded", label: "Embedded checkout", description: "Stripe's full checkout page embedded on this site." },
+    { id: "elements", label: "Stripe Elements", description: "This site's own layout with Stripe's Payment Element." },
+    { id: "inline", label: "Inline checkout form", description: "Stripe's compact checkout form inline on this site." },
+  ];
 
   isConfigured() {
     return !!env.STRIPE_SECRET_KEY && !!env.STRIPE_WEBHOOK_SECRET;
@@ -235,7 +250,7 @@ export class StripeGateway implements PaymentGateway {
     }
   }
 
-  async start(user: User, change: PlanChange, opts: { origin: string }) {
+  async start(user: User, change: PlanChange, opts: { origin: string; ui: CheckoutUi }): Promise<StartResult> {
     if (!change.allowed) throw new GatewayError(change.reason ?? "This change isn't allowed.");
 
     if (change.mode === "resume") {
@@ -300,7 +315,11 @@ export class StripeGateway implements PaymentGateway {
     }
 
     const lifetime = change.billing === "lifetime";
+    // hosted_page uses success/cancel URLs; the on-site modes use return_url instead.
+    const thankYou = `${opts.origin}/thank-you?gateway=stripe&session_id={CHECKOUT_SESSION_ID}`;
+    const ui = opts.ui in UI_MODE ? opts.ui : "hosted";
     const session = await stripe().checkout.sessions.create({
+      ui_mode: UI_MODE[ui],
       mode: lifetime ? "payment" : "subscription",
       customer: customer.id,
       line_items: [{ price, quantity: 1 }],
@@ -309,11 +328,27 @@ export class StripeGateway implements PaymentGateway {
       ...(lifetime ? { payment_intent_data: { metadata: md } } : { subscription_data: { metadata: md } }),
       ...(discounts ? { discounts } : {}),
       integration_identifier: INTEGRATION_ID,
-      success_url: `${opts.origin}/thank-you?gateway=stripe&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${opts.origin}/checkout?tier=${change.tier}&billing=${change.billing}`,
+      ...(ui === "hosted"
+        ? { success_url: thankYou, cancel_url: `${opts.origin}/checkout?tier=${change.tier}&billing=${change.billing}` }
+        : { return_url: thankYou }),
     });
-    if (!session.url) throw new GatewayError("Stripe did not return a checkout URL.");
-    return { redirect: session.url };
+
+    if (ui === "hosted") {
+      if (!session.url) throw new GatewayError("Stripe did not return a checkout URL.");
+      return { redirect: session.url };
+    }
+    if (!session.client_secret) throw new GatewayError("Stripe did not return a client secret.");
+    if (!env.STRIPE_PUBLISHABLE_KEY) throw new GatewayError("STRIPE_PUBLISHABLE_KEY is not set.");
+    return {
+      client: {
+        gateway: "stripe",
+        ui,
+        clientSecret: session.client_secret,
+        publishableKey: env.STRIPE_PUBLISHABLE_KEY,
+        scriptUrl: STRIPE_JS,
+        amountLabel: money(session.amount_total ?? 0),
+      },
+    };
   }
 
   async setCancelAtPeriodEnd(user: User, sub: Subscription, cancel: boolean) {

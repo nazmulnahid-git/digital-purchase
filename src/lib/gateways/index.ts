@@ -39,4 +39,4 @@ export const gatewayFor = (record: { gateway: string }) => createGateway(record.
 export const listGateways = () => Object.keys(factories) as GatewayId[];
 
 export { GatewayError } from "./types";
-export type { PaymentGateway, Quote, GatewayId } from "./types";
+export type { PaymentGateway, Quote, GatewayId, CheckoutUi, ClientCheckout, StartResult } from "./types";

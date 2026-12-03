@@ -1,6 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
-import { defaultGateway, gatewayFor, GatewayError, type Quote } from "../lib/gateways";
+import ClientCheckout from "../components/gateways/ClientCheckout.astro";
+import { defaultGateway, gatewayFor, GatewayError, type CheckoutUi, type ClientCheckout as Client, type Quote } from "../lib/gateways";
 import { planChange } from "../lib/ledger";
 import { INSTALLMENT_COUNT, PRICES, isBilling, isTier, money, planName } from "../lib/plans";
 
@@ -18,11 +19,20 @@ const change = planChange(sub, tier, billing);
 // Existing plans stay on the gateway they were bought with; new purchases use the default.
 const gw = change.current ? gatewayFor(change.current) : defaultGateway();
 
+// Checkout style: ?ui= / form choice, else the gateway's first (default) option.
+const needsPaymentForm = change.mode === "checkout" || change.mode === "replace";
+const pickUi = (v: unknown): CheckoutUi =>
+  gw.checkoutUis.find((o) => o.id === v)?.id ?? gw.checkoutUis[0].id;
+let ui = pickUi(Astro.url.searchParams.get("ui"));
+
 let error = "";
+let client: Client | null = null;
 if (Astro.request.method === "POST" && change.allowed && gw.isConfigured()) {
   try {
-    const { redirect } = await gw.start(user, change, { origin: Astro.url.origin });
-    return Astro.redirect(redirect);
+    ui = pickUi((await Astro.request.formData()).get("ui"));
+    const result = await gw.start(user, change, { origin: Astro.url.origin, ui });
+    if ("redirect" in result) return Astro.redirect(result.redirect);
+    client = result.client;
   } catch (e) {
     if (!(e instanceof GatewayError)) throw e;
     error = e.message;
@@ -54,7 +64,14 @@ const title = { new: "Checkout", upgrade: "Upgrade", downgrade: "Downgrade", res
       </p>
     )}
 
-    {!gw.isConfigured() ? (
+    {client ? (
+      <>
+        <p class="muted">
+          {gw.checkoutUis.find((o) => o.id === client!.ui)?.label} · {gw.isTestMode() && "test mode: use card 4242 4242 4242 4242 · "}
+          <a href={`/checkout?tier=${tier}&billing=${billing}`}>Choose another checkout style</a>
+        </p>
+      </>
+    ) : !gw.isConfigured() ? (
       <p>{gw.label} isn't configured: set <code>STRIPE_SECRET_KEY</code> and <code>STRIPE_WEBHOOK_SECRET</code> (see README).</p>
     ) : !change.allowed ? (
       <p>{change.reason} <a href="/account">Back to account</a></p>
@@ -75,6 +92,17 @@ const title = { new: "Checkout", upgrade: "Upgrade", downgrade: "Downgrade", res
           </tr>
         </table>
         {quote.note && <p class="muted">{quote.note}</p>}
+        {needsPaymentForm && (
+          <fieldset style="border:1px solid #ddd;border-radius:6px;margin:12px 0">
+            <legend>Checkout style</legend>
+            {gw.checkoutUis.map((o) => (
+              <label style="display:block;margin:6px 0">
+                <input type="radio" name="ui" value={o.id} checked={o.id === ui} style="width:auto" />
+                <strong>{o.label}</strong> <span class="muted">{o.description}</span>
+              </label>
+            ))}
+          </fieldset>
+        )}
         <p class="muted">
           Paid via {gw.label}{gw.isTestMode() && <> (test mode: use card 4242 4242 4242 4242)</>}.
         </p>
@@ -83,4 +111,5 @@ const title = { new: "Checkout", upgrade: "Upgrade", downgrade: "Downgrade", res
       </form>
     )}
   </div>
+  {client && <div style="margin-top:16px"><ClientCheckout client={client} /></div>}
 </Layout>

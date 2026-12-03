@@ -1,0 +1,82 @@
+---
+/**
+ * Renders a Stripe Checkout Session on our page:
+ *   embedded -> ui_mode embedded_page  (stripe.createEmbeddedCheckoutPage)
+ *   elements -> ui_mode elements       (stripe.initCheckoutElementsSdk + Payment Element)
+ *   inline   -> ui_mode form           (stripe.initCheckoutFormSdk + Checkout form)
+ * After payment Stripe sends the browser to the session's return_url (/thank-you).
+ */
+import type { ClientCheckout } from "../../lib/gateways";
+
+interface Props { client: ClientCheckout }
+const { client } = Astro.props;
+---
+<script is:inline src={client.scriptUrl}></script>
+
+{client.ui === "elements" ? (
+  <form id="elements-form" class="card" style="max-width:520px">
+    <div id="payment-element"></div>
+    <button id="pay-button" type="submit" style="margin-top:16px;width:100%" disabled>Pay {client.amountLabel}</button>
+    <p id="pay-error" class="muted" style="color:#c0392b"></p>
+  </form>
+) : (
+  <div id="stripe-checkout" style="max-width:600px"></div>
+)}
+<p id="checkout-error" class="msg" hidden></p>
+
+<script is:inline define:vars={{ client }}>
+  const showError = (msg) => {
+    const el = document.getElementById("checkout-error");
+    el.textContent = msg;
+    el.hidden = false;
+  };
+
+  (async () => {
+    try {
+      const stripe = Stripe(client.publishableKey);
+
+      if (client.ui === "embedded") {
+        const checkout = await stripe.createEmbeddedCheckoutPage({ clientSecret: client.clientSecret });
+        checkout.mount("#stripe-checkout");
+        return;
+      }
+
+      if (client.ui === "inline") {
+        const checkout = stripe.initCheckoutFormSdk({ clientSecret: client.clientSecret });
+        const form = checkout.createForm();
+        form.mount("#stripe-checkout");
+        const loaded = await checkout.loadActions();
+        if (loaded.type !== "success") return showError(loaded.error.message);
+        form.on("confirm", async (event) => {
+          const result = await loaded.actions.confirm({ formConfirmEvent: event });
+          if (result.type === "error") showError(result.error.message);
+        });
+        return;
+      }
+
+      // elements: our own form around Stripe's Payment Element
+      const checkout = stripe.initCheckoutElementsSdk({ clientSecret: client.clientSecret });
+      checkout.createPaymentElement().mount("#payment-element");
+      const loaded = await checkout.loadActions();
+      if (loaded.type !== "success") return showError(loaded.error.message);
+
+      const button = document.getElementById("pay-button");
+      const payError = document.getElementById("pay-error");
+      checkout.on("change", (session) => { button.disabled = !session.canConfirm; });
+      button.disabled = !loaded.actions.getSession().canConfirm;
+
+      document.getElementById("elements-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        button.disabled = true;
+        payError.textContent = "";
+        const result = await loaded.actions.confirm(); // redirects to return_url on success
+        if (result.type === "error") {
+          payError.textContent = result.error.message;
+          button.disabled = false;
+        }
+      });
+    } catch (err) {
+      showError(String(err && err.message ? err.message : err));
+    }
+  })();
+</script>

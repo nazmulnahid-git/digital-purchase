@@ -17,7 +17,9 @@
   "vars": {
     "SITE_NAME": "MemberHub (test)",
     // Gateway for new purchases (see src/lib/gateways/index.ts). Only "stripe" for now.
-    "PAYMENT_GATEWAY": "stripe"
+    "PAYMENT_GATEWAY": "stripe",
+    // Public key for Stripe.js (embedded / Elements / inline checkout)
+    "STRIPE_PUBLISHABLE_KEY": "pk_test_51T1Mer2NpCXt1kuBpQBpjlqQYUZNDpVHNkHQgAjGaoCIPDkxSTQzEeXSBSw5Yo7jFokYC9wi8Fj9qgseTX0QXVrp00I6Le7a4h"
   }
   // Secrets (set with `npx wrangler secret put NAME`):
   //   ADMIN_KEY                 - password for /admin

@@ -50,6 +50,21 @@ Then add a webhook endpoint in Stripe (Developers → Webhooks) at `https://<you
 
 For the Stripe key, a restricted key (`rk_test_...`) is recommended. It needs write access to Products, Prices, Customers, Checkout Sessions, Subscriptions, Invoices, Coupons, Refunds, Billing Portal and Test Clocks.
 
+## Checkout styles
+
+The checkout page lets the buyer pick how Stripe's payment form is shown. Choose a style with the radio buttons, or link straight to one with `?ui=`, for example `/checkout?tier=t2&billing=yearly&ui=elements`.
+
+| Style | `?ui=` | Stripe `ui_mode` | What the buyer sees |
+|---|---|---|---|
+| Hosted checkout | `hosted` | `hosted_page` | Redirect to checkout.stripe.com |
+| Embedded checkout | `embedded` | `embedded_page` | Stripe's full checkout page inside this site |
+| Stripe Elements | `elements` | `elements` | This site's own layout around Stripe's Payment Element |
+| Inline checkout form | `inline` | `form` | Stripe's compact checkout form inline on this site |
+
+Every style works for subscriptions and one-time payments. After payment, all of them return to `/thank-you`, and the order is recorded from the webhook. The three on-site styles need `STRIPE_PUBLISHABLE_KEY`, which is set in `wrangler.jsonc`. Plan changes between monthly and yearly don't show a payment form, because they charge the card on file.
+
+The front-end code is in [src/components/gateways/StripeCheckout.astro](src/components/gateways/StripeCheckout.astro). A new gateway lists its own styles in `checkoutUis` and adds its renderer to [ClientCheckout.astro](src/components/gateways/ClientCheckout.astro).
+
 ## What Stripe receives
 
 Each Checkout Session has `client_reference_id` set to our user ID, and its metadata holds `user_id`, `tier`, `billing` and `change_kind`. The same metadata is copied to the Subscription or PaymentIntent. Webhooks map Stripe objects back to users through the Stripe customer ID.
