@@ -62,7 +62,7 @@ export interface PaymentGateway {
    * `ui` is ignored for changes that need no payment form (in-place changes, resume).
    * State changes are applied from webhooks, not here (except optimistic UI hints).
    */
-  start(user: User, change: PlanChange, opts: { origin: string; ui: CheckoutUi }): Promise<StartResult>;
+  start(user: User, change: PlanChange, opts: { origin: string; ui: CheckoutUi; request: Request }): Promise<StartResult>;
 
   /** Cancel at period end (true) or undo that (false). Recurring plans only. */
   setCancelAtPeriodEnd(user: User, sub: Subscription, cancel: boolean): Promise<void>;

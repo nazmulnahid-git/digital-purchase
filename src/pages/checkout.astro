@@ -31,7 +31,7 @@ let client: Client | null = null;
 if (Astro.request.method === "POST" && change.allowed && gw.isConfigured()) {
   try {
     ui = pickUi((await Astro.request.formData()).get("ui"));
-    const result = await gw.start(user, change, { origin: Astro.url.origin, ui });
+    const result = await gw.start(user, change, { origin: Astro.url.origin, ui, request: Astro.request });
     if ("redirect" in result) return Astro.redirect(result.redirect);
     client = result.client;
   } catch (e) {

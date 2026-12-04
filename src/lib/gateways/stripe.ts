@@ -12,6 +12,7 @@
  */
 import Stripe from "stripe";
 import { env } from "cloudflare:workers";
+import { checkoutClickToken } from "@ezypromote/node/referrals";
 import type { User } from "../auth";
 import {
   INSTALLMENT_COUNT, PRICES, TIERS, isBilling, isTier, lookupKey, money, parseLookupKey, planName,
@@ -141,7 +142,8 @@ async function ensurePrice(tier: Tier, billing: Billing): Promise<string> {
 
 /* ------------------------------------------------------------------ customers */
 
-async function ensureCustomer(user: User): Promise<{ id: string; clock: string | null }> {
+/** `epClick`: the EzyPromote click token, stored on newly created customers for affiliate tracking. */
+async function ensureCustomer(user: User, epClick: string | null = null): Promise<{ id: string; clock: string | null }> {
   const existing = await getCustomer(user.id, GW);
   if (existing) return { id: existing.external_id, clock: existing.test_clock_id };
 
@@ -155,7 +157,7 @@ async function ensureCustomer(user: User): Promise<{ id: string; clock: string |
   }
   const customer = await stripe().customers.create({
     email: user.email,
-    metadata: meta({ user_id: user.id }),
+    metadata: meta({ user_id: user.id, ep_click: epClick }),
     ...(clock ? { test_clock: clock } : {}),
   });
   await saveCustomer(user.id, GW, customer.id, clock);
@@ -274,7 +276,7 @@ export class StripeGateway implements PaymentGateway {
     }
   }
 
-  async start(user: User, change: PlanChange, opts: { origin: string; ui: CheckoutUi }): Promise<StartResult> {
+  async start(user: User, change: PlanChange, opts: { origin: string; ui: CheckoutUi; request: Request }): Promise<StartResult> {
     if (!change.allowed) throw new GatewayError(change.reason ?? "This change isn't allowed.");
 
     if (change.mode === "resume") {
@@ -309,7 +311,9 @@ export class StripeGateway implements PaymentGateway {
     }
 
     // checkout / replace -> hosted Checkout
-    const customer = await ensureCustomer(user);
+    // EzyPromote affiliate click token (null unless an affiliate sent the visitor).
+    const epClick = checkoutClickToken(opts.request);
+    const customer = await ensureCustomer(user, epClick);
     const price = await ensurePrice(change.tier, change.billing);
     const replacing = change.mode === "replace" ? change.current : null;
     const md = meta({
@@ -320,6 +324,7 @@ export class StripeGateway implements PaymentGateway {
       from_tier: replacing?.tier,
       from_billing: replacing?.billing,
       replaces_subscription: replacing?.external_id,
+      ep_click: epClick,
     });
 
     let discounts: Stripe.Checkout.SessionCreateParams.Discount[] | undefined;
