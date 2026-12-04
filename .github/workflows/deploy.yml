@@ -1,0 +1,47 @@
+# Deploys the Worker to Cloudflare on every push to main, then purges the Cloudflare cache.
+#
+# Repository secrets (Settings -> Secrets and variables -> Actions):
+#   CLOUDFLARE_API_TOKEN  required. Permissions: Account / Workers Scripts: Edit
+#                         (+ Zone / Cache Purge: Purge, if CLOUDFLARE_ZONE_ID is set).
+#   CLOUDFLARE_ZONE_ID    optional. Only once the Worker is served from a custom domain;
+#                         workers.dev has no zone cache, so the purge step is skipped without it.
+# The account id comes from wrangler.jsonc. Runtime secrets (STRIPE_SECRET_KEY, ...) live in
+# Cloudflare and survive deploys, so they are not needed here.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build and deploy
+        run: npm run deploy
+
+      - name: Purge Cloudflare cache
+        if: env.CLOUDFLARE_ZONE_ID != ''
+        run: |
+          curl -fsS -X POST \
+            "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/purge_cache" \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '{"purge_everything":true}'
