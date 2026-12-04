@@ -1,5 +1,5 @@
 ---
-/** Shared <head> contents: fonts, icons, meta, analytics. Used by every layout. */
+/** Shared <head> contents: fonts, icons, meta, affiliate tracking. Used by every layout. */
 import "../../styles/global.css";
 import { env } from "cloudflare:workers";
 interface Props { title?: string; description?: string }
@@ -20,11 +20,16 @@ const siteName = env.SITE_NAME || "MemberHub";
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=JetBrains+Mono:wght@400;500&display=swap" />
-<!-- Google Tag Manager (standard snippet). The `gtm.js` event it pushes is what fires the
-     container's "All Pages" tags, including the EzyPromote affiliate tag (ep.js). -->
-<script is:inline>
-  (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});
-  var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';
-  j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-  })(window,document,'script','dataLayer','GTM-NTWPTQMD');
-</script>
+<!-- EzyPromote affiliate tracking: reads ?via=, sets the ep_js cookie that checkout copies into
+     Stripe metadata as ep_click. Load it only here (not also via GTM), or clicks count twice. -->
+<script
+  is:inline
+  src="https://ezypromote.com/ep/0.6.0/ep.js"
+  integrity="sha384-Hw9OTIeiUGptzOrz5hPsqyQ9mruaVHTwTRqpr6qIwkHw5GE3Qlmd9VaB7CHILoC/"
+  crossorigin="anonymous"
+  data-key="pk_live_8uhTOeFsWpcJ8rebQAKOPgSQCXC50eAb"
+  data-test-key="pk_test_tIRFcAGG8i5t9Wwrp6ltrd7EDeZhD5hh"
+  data-api="https://ezypromote.com"
+  data-cookie-days="60"
+  async
+></script>
